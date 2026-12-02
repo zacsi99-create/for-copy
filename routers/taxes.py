@@ -1,18 +1,12 @@
 from fastapi import APIRouter
 from fastapi import Depends
+
 from sqlalchemy.orm import Session
 
 from database import get_db
 
-from models import (
-    TaxCalculation,
-    Taxpayer,
-    Revenue,
-    TaxYearConfig
-)
-
-from services.tax_engine import (
-    calculate_tax
+from services.tax_service import (
+    TaxService
 )
 
 router = APIRouter(
@@ -21,10 +15,17 @@ router = APIRouter(
 )
 
 
-@router.get("/")
-def get_tax_calculations(
+@router.post("/calculate")
+def calculate_tax(
+    taxpayer_id: int,
+    tax_year: int,
     db: Session = Depends(get_db)
 ):
-    return db.query(
-        TaxCalculation
-    ).all()
+
+    result = TaxService.calculate_year(
+        db,
+        taxpayer_id,
+        tax_year
+    )
+
+    return result
