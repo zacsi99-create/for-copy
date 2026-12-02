@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>
+    Adóparaméterek
+</h2>
+
+<table class="table">
+
+    <thead>
+
+    <tr>
+
+        <th>Év</th>
+
+        <th>TB%</th>
+
+        <th>Szocho%</th>
+
+        <th>SZJA%</th>
+
+        <th>Adómentes</th>
+
+    </tr>
+
+    </thead>
+
+    <tbody>
+
+    {% for item in years %}
+
+    <tr>
+
+        <td>{{ item.tax_year }}</td>
+
+        <td>{{ item.tb_rate }}</td>
+
+        <td>{{ item.szocho_rate }}</td>
+
+        <td>{{ item.szja_rate }}</td>
+
+        <td>{{ item.tax_free_income_limit }}</td>
+
+    </tr>
+
+    {% endfor %}
+
+    </tbody>
+
+</table>
+
+{% endblock %}
