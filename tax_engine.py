@@ -1,0 +1,35 @@
+from models import TaxYearConfig
+
+
+def calculate_tax(
+        revenue: float,
+        cost_rate: int,
+        config: TaxYearConfig
+):
+    factors = {
+        40: 0.60,
+        80: 0.20,
+        90: 0.10
+    }
+
+    income = revenue * factors[cost_rate]
+
+    taxable_income = max(
+        income - config.tax_free_income_limit,
+        0
+    )
+
+    tb = taxable_income * config.tb_rate / 100
+
+    szocho = taxable_income * config.szocho_rate / 100
+
+    szja = taxable_income * config.szja_rate / 100
+
+    return {
+        "revenue": revenue,
+        "income": income,
+        "taxable_income": taxable_income,
+        "tb": round(tb, 2),
+        "szocho": round(szocho, 2),
+        "szja": round(szja, 2)
+    }
