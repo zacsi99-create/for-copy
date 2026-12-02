@@ -45,10 +45,16 @@ def dashboard(
         TaxCalculation
     ).all()
 
+    taxpayers = db.query(
+        Taxpayer
+    ).all()
+
     return templates.TemplateResponse(
         "dashboard.html",
         {
             "request": request,
+
+            "taxpayers": taxpayers,
 
             "revenue": sum(
                 x.amount
@@ -71,7 +77,6 @@ def dashboard(
             )
         }
     )
-
 
 @router.get("/taxpayers")
 def taxpayers(
