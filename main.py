@@ -13,6 +13,10 @@ from schemas import TaxpayerCreate
 from schemas import TaxpayerResponse
 from schemas import TaxYearConfigCreate
 
+from fastapi.responses import FileResponse
+
+from returns import ReturnService
+
 from tax_engine import calculate_tax
 
 Base.metadata.create_all(bind=engine)
@@ -306,3 +310,44 @@ return {
     "calculations":
     len(calculations)
 }
+@app.post(
+    "/returns/2658"
+)
+def generate_return(
+        taxpayer_id: int,
+        tax_year: int,
+        db: Session = Depends(get_db)
+):
+
+    service = ReturnService()
+
+    file_path = service.build_xml(
+        db,
+        taxpayer_id,
+        tax_year
+    )
+
+    return {
+        "success": True,
+        "file": file_path
+    }
+
+
+@app.get(
+    "/returns/download"
+)
+def download_return(
+        taxpayer_id: int,
+        tax_year: int
+):
+
+    file_name = (
+        f"exports/2658_"
+        f"{taxpayer_id}_"
+        f"{tax_year}.xml"
+    )
+
+    return FileResponse(
+        file_name,
+        media_type="application/xml"
+    )
