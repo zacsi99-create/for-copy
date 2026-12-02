@@ -12,6 +12,7 @@ from routers import settings
 from routers import taxes
 from routers import returns
 from routers import nav
+from routers import nav
 
 Base.metadata.create_all(
     bind=engine
@@ -58,6 +59,9 @@ app.include_router(
     returns.router
 )
 
+app.include_router(
+    nav.router
+)
 
 @app.get("/")
 def root():
