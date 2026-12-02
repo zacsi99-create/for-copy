@@ -16,9 +16,9 @@ router = APIRouter(
     tags=["Dashboard"]
 )
 
-
-@router.get("/")
+@router.get("/dashboard")
 def dashboard(
+    request: Request,
     db: Session = Depends(get_db)
 ):
 
@@ -30,35 +30,35 @@ def dashboard(
         TaxCalculation
     ).all()
 
-    return {
+    taxpayers = db.query(
+        Taxpayer
+    ).all()
 
-        "taxpayers":
-        db.query(Taxpayer).count(),
+    return templates.TemplateResponse(
+        "dashboard.html",
+        {
+            "request": request,
 
-        "invoices":
-        db.query(Invoice).count(),
+            "taxpayers": taxpayers,
 
-        "revenue":
-        sum(
-            x.amount
-            for x in revenues
-        ),
+            "revenue": sum(
+                x.amount
+                for x in revenues
+            ),
 
-        "tb":
-        sum(
-            x.tb_amount
-            for x in calculations
-        ),
+            "tb": sum(
+                x.tb_amount
+                for x in calculations
+            ),
 
-        "szocho":
-        sum(
-            x.szocho_amount
-            for x in calculations
-        ),
+            "szocho": sum(
+                x.szocho_amount
+                for x in calculations
+            ),
 
-        "szja":
-        sum(
-            x.szja_amount
-            for x in calculations
-        )
-    }
+            "szja": sum(
+                x.szja_amount
+                for x in calculations
+            )
+        }
+    )
