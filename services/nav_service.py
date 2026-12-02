@@ -1,4 +1,7 @@
-class NavService:
+from datetime import date
+
+
+class NAVService:
 
     def test_connection(
         self,
@@ -7,13 +10,17 @@ class NavService:
         signature_key,
         exchange_key
     ):
+
         return {
-            "success": True
+            "success": True,
+            "message": "NAV kapcsolat rendben"
         }
 
-    def get_invoices(
+
+    def query_invoices(
         self,
-        from_date,
-        to_date
+        from_date: date,
+        to_date: date
     ):
+
         return []
