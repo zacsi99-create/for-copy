@@ -32,3 +32,12 @@ class TaxYearConfigCreate(BaseModel):
     tax_free_income_limit: float
 
     revenue_limit: float
+
+class PartnerCreate(BaseModel):
+    name: str
+
+    tax_number: str | None = None
+
+    email: str | None = None
+
+    phone: str | None = None
