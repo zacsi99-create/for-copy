@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Új adózó</h2>
+
+<form method="post">
+
+    <div class="mb-3">
+
+        <label class="form-label">
+            Név
+        </label>
+
+        <input
+            class="form-control"
+            name="name">
+
+    </div>
+
+    <div class="mb-3">
+
+        <label class="form-label">
+            Adószám
+        </label>
+
+        <input
+            class="form-control"
+            name="tax_number">
+
+    </div>
+
+    <div class="mb-3">
+
+        <label class="form-label">
+            Adóazonosító
+        </label>
+
+        <input
+            class="form-control"
+            name="tax_identifier">
+
+    </div>
+
+    <div class="mb-3">
+
+        <label class="form-label">
+            TAJ
+        </label>
+
+        <input
+            class="form-control"
+            name="taj_number">
+
+    </div>
+
+    <div class="mb-3">
+
+        <label class="form-label">
+            Költséghányad
+        </label>
+
+        <select
+            class="form-select"
+            name="cost_rate">
+
+            <option value="40">
+                40%
+            </option>
+
+            <option value="80">
+                80%
+            </option>
+
+            <option value="90">
+                90%
+            </option>
+
+        </select>
+
+    </div>
+
+    <button
+        class="btn btn-primary">
+
+        Mentés
+
+    </button>
+
+</form>
+
+{% endblock %}
