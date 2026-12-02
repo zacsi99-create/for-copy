@@ -11,6 +11,7 @@ from routers import revenues
 from routers import settings
 from routers import taxes
 from routers import returns
+from routers import nav
 
 Base.metadata.create_all(
     bind=engine
@@ -23,6 +24,10 @@ app = FastAPI(
 
 app.include_router(
     dashboard.router
+)
+
+app.include_router(
+    nav.router
 )
 
 app.include_router(
