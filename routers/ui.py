@@ -326,3 +326,71 @@ from services.nav_service import (
 from services.return_service import (
     ReturnService
 )
+@router.post("/nav-sync")
+def nav_sync(
+
+    taxpayer_id: int = Form(...),
+
+    db: Session = Depends(get_db)
+
+):
+
+    service = NAVService()
+
+    service.sync(
+        db,
+        taxpayer_id
+    )
+
+    return RedirectResponse(
+        "/ui/dashboard",
+        status_code=302
+    )
+
+
+@router.post("/calculate-tax")
+def calculate_tax(
+
+    taxpayer_id: int = Form(...),
+
+    tax_year: int = Form(...),
+
+    db: Session = Depends(get_db)
+
+):
+
+    TaxService.calculate_year(
+        db,
+        taxpayer_id,
+        tax_year
+    )
+
+    return RedirectResponse(
+        "/ui/dashboard",
+        status_code=302
+    )
+
+
+@router.post("/generate-xml")
+def generate_xml(
+
+    taxpayer_id: int = Form(...),
+
+    tax_year: int = Form(...),
+
+    db: Session = Depends(get_db)
+
+):
+
+    service = ReturnService()
+
+    service.build_xml(
+        db,
+        taxpayer_id,
+        tax_year
+    )
+
+    return RedirectResponse(
+        "/ui/dashboard",
+        status_code=302
+    )
