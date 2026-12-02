@@ -161,3 +161,67 @@ def taxpayer_create(
         url="/ui/taxpayers",
         status_code=302
     )
+@router.get("/settings/new")
+def settings_new(
+    request: Request
+):
+
+    return templates.TemplateResponse(
+        "taxyear_form.html",
+        {
+            "request": request
+        }
+    )
+
+
+@router.post("/settings/new")
+def settings_create(
+
+    tax_year: int = Form(...),
+
+    tb_rate: float = Form(...),
+
+    szocho_rate: float = Form(...),
+
+    szja_rate: float = Form(...),
+
+    minimum_wage: float = Form(...),
+
+    guaranteed_wage: float = Form(...),
+
+    tax_free_income_limit: float = Form(...),
+
+    revenue_limit: float = Form(...),
+
+    db: Session = Depends(get_db)
+
+):
+
+    row = TaxYearConfig(
+
+        tax_year=tax_year,
+
+        tb_rate=tb_rate,
+
+        szocho_rate=szocho_rate,
+
+        szja_rate=szja_rate,
+
+        minimum_wage=minimum_wage,
+
+        guaranteed_wage=guaranteed_wage,
+
+        tax_free_income_limit=
+        tax_free_income_limit,
+
+        revenue_limit=revenue_limit
+    )
+
+    db.add(row)
+
+    db.commit()
+
+    return RedirectResponse(
+        "/ui/settings",
+        status_code=302
+    )
