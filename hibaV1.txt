@@ -1,0 +1,60 @@
+(.venv) E:\develop\copilot - Átalányadó>uvicorn main:app --reload
+←[32mINFO←[0m:     Will watch for changes in these directories: ['E:\\develop\\copilot - Átalányadó']
+←[32mINFO←[0m:     Uvicorn running on ←[1mhttp://127.0.0.1:8000←[0m (Press CTRL+C to quit)
+←[32mINFO←[0m:     Started reloader process [←[36m←[1m9384←[0m] using ←[36m←[1mStatReload←[0m
+Process SpawnProcess-1:
+Traceback (most recent call last):
+  File "C:\Users\Bogi\AppData\Local\Python\pythoncore-3.15-64\Lib\multiprocessing\process.py", line 320, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "C:\Users\Bogi\AppData\Local\Python\pythoncore-3.15-64\Lib\multiprocessing\process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\develop\copilot - Átalányadó\.venv\Lib\site-packages\uvicorn\_subprocess.py", line 80, in subprocess_started
+    target(sockets=sockets)
+    ~~~~~~^^^^^^^^^^^^^^^^^
+  File "E:\develop\copilot - Átalányadó\.venv\Lib\site-packages\uvicorn\server.py", line 86, in run
+    return asyncio_run(self.serve(sockets=sockets), loop_factory=self.config.get_loop_factory())
+  File "C:\Users\Bogi\AppData\Local\Python\pythoncore-3.15-64\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\Bogi\AppData\Local\Python\pythoncore-3.15-64\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\Bogi\AppData\Local\Python\pythoncore-3.15-64\Lib\asyncio\base_events.py", line 724, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "E:\develop\copilot - Átalányadó\.venv\Lib\site-packages\uvicorn\server.py", line 90, in serve
+    await self._serve(sockets)
+  File "E:\develop\copilot - Átalányadó\.venv\Lib\site-packages\uvicorn\server.py", line 97, in _serve
+    config.load()
+    ~~~~~~~~~~~^^
+  File "E:\develop\copilot - Átalányadó\.venv\Lib\site-packages\uvicorn\config.py", line 510, in load
+    self.loaded_app = self.load_app()
+                      ~~~~~~~~~~~~~^^
+  File "E:\develop\copilot - Átalányadó\.venv\Lib\site-packages\uvicorn\config.py", line 433, in load_app
+    return import_from_string(self.app)
+  File "E:\develop\copilot - Átalányadó\.venv\Lib\site-packages\uvicorn\importer.py", line 19, in import_from_string
+    module = importlib.import_module(module_str)
+  File "C:\Users\Bogi\AppData\Local\Python\pythoncore-3.15-64\Lib\importlib\__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1389, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1353, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1249, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 857, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 751, in exec_module
+  File "<frozen importlib._bootstrap>", line 491, in _call_with_frames_removed
+  File "E:\develop\copilot - Átalányadó\main.py", line 12, in <module>
+    from routers import taxes
+  File "E:\develop\copilot - Átalányadó\routers\taxes.py", line 8, in <module>
+    from services.tax_service import (
+        TaxService
+    )
+  File "E:\develop\copilot - Átalányadó\services\tax_service.py", line 10, in <module>
+    from services.tax_engine import (
+        calculate_tax
+    )
+  File "E:\develop\copilot - Átalányadó\services\tax_engine.py", line 119
+    from sqlalchemy.orm import Session
+IndentationError: unexpected indent
