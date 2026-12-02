@@ -3,14 +3,14 @@
 {% block content %}
 
 <h2>
-    Dashboard
+Dashboard
 </h2>
 
 <div class="row">
 
     <div class="col-md-3">
 
-        <div class="card">
+        <div class="card text-bg-primary">
 
             <div class="card-body">
 
@@ -30,7 +30,7 @@
 
     <div class="col-md-3">
 
-        <div class="card">
+        <div class="card text-bg-success">
 
             <div class="card-body">
 
@@ -50,7 +50,7 @@
 
     <div class="col-md-3">
 
-        <div class="card">
+        <div class="card text-bg-warning">
 
             <div class="card-body">
 
@@ -70,7 +70,7 @@
 
     <div class="col-md-3">
 
-        <div class="card">
+        <div class="card text-bg-danger">
 
             <div class="card-body">
 
@@ -81,6 +81,160 @@
                 <h3>
                     {{ szja }}
                 </h3>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<hr>
+
+<div class="row mt-4">
+
+    <div class="col-md-4">
+
+        <div class="card">
+
+            <div class="card-body">
+
+                <h5>
+                    NAV Szinkron
+                </h5>
+
+                <form
+                    action="/ui/nav-sync"
+                    method="post">
+
+                    <select
+                        class="form-select mb-3"
+                        name="taxpayer_id">
+
+                        {% for taxpayer in taxpayers %}
+
+                        <option
+                            value="{{ taxpayer.id }}">
+
+                            {{ taxpayer.name }}
+
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                    <button
+                        class="btn btn-primary">
+
+                        NAV Szinkron
+
+                    </button>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="col-md-4">
+
+        <div class="card">
+
+            <div class="card-body">
+
+                <h5>
+                    Adószámítás
+                </h5>
+
+                <form
+                    action="/ui/calculate-tax"
+                    method="post">
+
+                    <select
+                        class="form-select mb-3"
+                        name="taxpayer_id">
+
+                        {% for taxpayer in taxpayers %}
+
+                        <option
+                            value="{{ taxpayer.id }}">
+
+                            {{ taxpayer.name }}
+
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                    <input
+                        class="form-control mb-3"
+                        name="tax_year"
+                        value="2026">
+
+                    <button
+                        class="btn btn-success">
+
+                        Számítás
+
+                    </button>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="col-md-4">
+
+        <div class="card">
+
+            <div class="card-body">
+
+                <h5>
+                    2658 XML
+                </h5>
+
+                <form
+                    action="/ui/generate-xml"
+                    method="post">
+
+                    <select
+                        class="form-select mb-3"
+                        name="taxpayer_id">
+
+                        {% for taxpayer in taxpayers %}
+
+                        <option
+                            value="{{ taxpayer.id }}">
+
+                            {{ taxpayer.name }}
+
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                    <input
+                        class="form-control mb-3"
+                        name="tax_year"
+                        value="2026">
+
+                    <button
+                        class="btn btn-danger">
+
+                        XML Generálás
+
+                    </button>
+
+                </form>
 
             </div>
 
