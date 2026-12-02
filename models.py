@@ -106,3 +106,31 @@ class Revenue(Base):
     invoice = relationship(
         "Invoice"
     )
+from sqlalchemy import DateTime
+from datetime import datetime
+
+class TaxCalculation(Base):
+    __tablename__ = "tax_calculations"
+
+    id = Column(Integer, primary_key=True)
+
+    taxpayer_id = Column(Integer)
+
+    tax_year = Column(Integer)
+
+    revenue = Column(Float)
+
+    income = Column(Float)
+
+    taxable_income = Column(Float)
+
+    tb_amount = Column(Float)
+
+    szocho_amount = Column(Float)
+
+    szja_amount = Column(Float)
+
+    created_at = Column(
+        DateTime,
+        default=datetime.utcnow
+    )
