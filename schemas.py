@@ -41,3 +41,23 @@ class PartnerCreate(BaseModel):
     email: str | None = None
 
     phone: str | None = None
+
+class InvoiceCreate(BaseModel):
+
+    invoice_number: str
+
+    partner_id: int
+
+    issue_date: date
+
+    fulfillment_date: date
+
+    gross_amount: float
+
+class RevenueCreate(BaseModel):
+
+    invoice_id: int
+
+    revenue_date: date
+
+    amount: float
