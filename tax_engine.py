@@ -33,3 +33,14 @@ def calculate_tax(
         "szocho": round(szocho, 2),
         "szja": round(szja, 2)
     }
+def get_income(
+        revenue: float,
+        cost_rate: int
+):
+    factors = {
+        40: 0.60,
+        80: 0.20,
+        90: 0.10
+    }
+
+    return revenue * factors[cost_rate]
