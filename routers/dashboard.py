@@ -4,10 +4,12 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 
-from models import Revenue
-from models import TaxCalculation
-from models import Invoice
-from models import Taxpayer
+from models import (
+    Revenue,
+    Invoice,
+    Taxpayer,
+    TaxCalculation
+)
 
 router = APIRouter(
     prefix="/dashboard",
@@ -16,62 +18,10 @@ router = APIRouter(
 
 
 @router.get("/")
-def get_dashboard(
+def dashboard(
     db: Session = Depends(get_db)
 ):
-    revenues = db.query(
-        Revenue
-    ).all()
 
-    calculations = db.query(
-        TaxCalculation
-    ).all()
-
-    invoice_count = db.query(
-        Invoice
-    ).count()
-
-    taxpayer_count = db.query(
-        Taxpayer
-    ).count()
-
-    total_revenue = sum(
-        x.amount
-        for x in revenues
-    )
-
-    total_tb = sum(
-        x.tb_amount
-        for x in calculations
-    )
-
-    total_szocho = sum(
-        x.szocho_amount
-        for x in calculations
-    )
-
-    total_szja = sum(
-        x.szja_amount
-        for x in calculations
-    )
-
-    return {
-        "taxpayer_count": taxpayer_count,
-        "invoice_count": invoice_count,
-        "total_revenue": total_revenue,
-        "total_tb": total_tb,
-        "total_szocho": total_szocho,
-        "total_szja": total_szja,
-        "calculation_count": len(
-            calculations
-        )
-    }
-
-
-@router.get("/kpi")
-def get_kpi(
-    db: Session = Depends(get_db)
-):
     revenues = db.query(
         Revenue
     ).all()
@@ -81,22 +31,33 @@ def get_kpi(
     ).all()
 
     return {
-        "revenue": sum(
+
+        "taxpayers":
+        db.query(Taxpayer).count(),
+
+        "invoices":
+        db.query(Invoice).count(),
+
+        "revenue":
+        sum(
             x.amount
             for x in revenues
         ),
 
-        "tb": sum(
+        "tb":
+        sum(
             x.tb_amount
             for x in calculations
         ),
 
-        "szocho": sum(
+        "szocho":
+        sum(
             x.szocho_amount
             for x in calculations
         ),
 
-        "szja": sum(
+        "szja":
+        sum(
             x.szja_amount
             for x in calculations
         )
