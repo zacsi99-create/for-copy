@@ -134,3 +134,32 @@ class TaxCalculation(Base):
         DateTime,
         default=datetime.utcnow
     )
+from sqlalchemy import ForeignKey
+class NavCredential(Base):
+    __tablename__ = "nav_credentials"
+
+    id = Column(
+        Integer,
+        primary_key=True
+    )
+
+    taxpayer_id = Column(
+        Integer,
+        ForeignKey("taxpayers.id")
+    )
+
+    login_name = Column(
+        String(100)
+    )
+
+    password = Column(
+        String(255)
+    )
+
+    signature_key = Column(
+        String(255)
+    )
+
+    exchange_key = Column(
+        String(255)
+    )
