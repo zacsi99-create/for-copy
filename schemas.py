@@ -61,3 +61,19 @@ class RevenueCreate(BaseModel):
     revenue_date: date
 
     amount: float
+class TaxCalculationResponse(BaseModel):
+
+    revenue: float
+
+    income: float
+
+    taxable_income: float
+
+    tb_amount: float
+
+    szocho_amount: float
+
+    szja_amount: float
+
+    class Config:
+        from_attributes = True
