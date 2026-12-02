@@ -112,3 +112,100 @@ def tax_calculation(
         cost_rate,
         config
     )
+
+@app.post("/partners")
+def create_partner(
+    partner: PartnerCreate,
+    db: Session = Depends(get_db)
+):
+
+    entity = Partner(**partner.dict())
+
+    db.add(entity)
+
+    db.commit()
+
+    db.refresh(entity)
+
+    return entity
+
+@app.get("/partners")
+def get_partners(
+    db: Session = Depends(get_db)
+):
+    return db.query(
+        Partner
+    ).all()
+
+@app.post("/invoices")
+def create_invoice(
+    invoice: InvoiceCreate,
+    db: Session = Depends(get_db)
+):
+
+    entity = Invoice(**invoice.dict())
+
+    db.add(entity)
+
+    db.commit()
+
+    db.refresh(entity)
+
+    return entity
+
+@app.get("/invoices")
+def get_invoices(
+    db: Session = Depends(get_db)
+):
+    return db.query(
+        Invoice
+    ).all()
+
+@app.post("/revenues")
+def create_revenue(
+    revenue: RevenueCreate,
+    db: Session = Depends(get_db)
+):
+
+    entity = Revenue(
+        invoice_id=revenue.invoice_id,
+        revenue_date=revenue.revenue_date,
+        amount=revenue.amount
+    )
+
+    db.add(entity)
+
+    db.commit()
+
+    db.refresh(entity)
+
+    return entity
+
+@app.get("/revenues")
+def get_revenues(
+    db: Session = Depends(get_db)
+):
+    return db.query(
+        Revenue
+    ).all()
+
+@app.get("/revenues/summary")
+def revenue_summary(
+    year: int,
+    db: Session = Depends(get_db)
+):
+
+    rows = db.query(
+        Revenue
+    ).all()
+
+    total = sum(
+        x.amount
+        for x in rows
+        if x.revenue_date.year == year
+    )
+
+    return {
+        "year": year,
+        "revenue": total
+    }
