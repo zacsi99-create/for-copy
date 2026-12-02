@@ -83,7 +83,7 @@ class Invoice(Base):
     gross_amount = Column(Float)
 
     source = Column(
-        String(50),
+        String(20),
         default="MANUAL"
     )
 
