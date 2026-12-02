@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container">
+
+    <h2>
+        2658 XML
+    </h2>
+
+    <form>
+
+        <div class="mb-3">
+
+            <label>
+                Adózó
+            </label>
+
+            <select
+                class="form-control">
+
+                {% for taxpayer in taxpayers %}
+
+                <option
+                    value="{{ taxpayer.id }}">
+
+                    {{ taxpayer.name }}
+
+                </option>
+
+                {% endfor %}
+
+            </select>
+
+        </div>
+
+        <div class="mb-3">
+
+            <label>
+                Adóév
+            </label>
+
+            <input
+                type="number"
+                value="2026"
+                class="form-control">
+
+        </div>
+
+        <button
+            class="btn btn-primary">
+
+            XML Generálás
+
+        </button>
+
+    </form>
+
+</div>
+
+{% endblock %}
