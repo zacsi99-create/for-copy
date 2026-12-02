@@ -2,90 +2,134 @@
 
 {% block content %}
 
-<h2>Új adózó</h2>
+<h2>
+
+Adóparaméterek
+
+</h2>
 
 <form method="post">
 
-    <div class="mb-3">
+<div class="row">
 
-        <label class="form-label">
-            Név
-        </label>
+<div class="col-md-3">
 
-        <input
-            class="form-control"
-            name="name">
+<label>
+Év
+</label>
 
-    </div>
+<input
+class="form-control"
+name="tax_year">
 
-    <div class="mb-3">
+</div>
 
-        <label class="form-label">
-            Adószám
-        </label>
+<div class="col-md-3">
 
-        <input
-            class="form-control"
-            name="tax_number">
+<label>
+TB %
+</label>
 
-    </div>
+<input
+class="form-control"
+name="tb_rate">
 
-    <div class="mb-3">
+</div>
 
-        <label class="form-label">
-            Adóazonosító
-        </label>
+<div class="col-md-3">
 
-        <input
-            class="form-control"
-            name="tax_identifier">
+<label>
+Szocho %
+</label>
 
-    </div>
+<input
+class="form-control"
+name="szocho_rate">
 
-    <div class="mb-3">
+</div>
 
-        <label class="form-label">
-            TAJ
-        </label>
+<div class="col-md-3">
 
-        <input
-            class="form-control"
-            name="taj_number">
+<label>
+SZJA %
+</label>
 
-    </div>
+<input
+class="form-control"
+name="szja_rate">
 
-    <div class="mb-3">
+</div>
 
-        <label class="form-label">
-            Költséghányad
-        </label>
+</div>
 
-        <select
-            class="form-select"
-            name="cost_rate">
+<br>
 
-            <option value="40">
-                40%
-            </option>
+<div class="row">
 
-            <option value="80">
-                80%
-            </option>
+<div class="col-md-4">
 
-            <option value="90">
-                90%
-            </option>
+<label>
+Minimálbér
+</label>
 
-        </select>
+<input
+class="form-control"
+name="minimum_wage">
 
-    </div>
+</div>
 
-    <button
-        class="btn btn-primary">
+<div class="col-md-4">
 
-        Mentés
+<label>
+Garantált bérminimum
+</label>
 
-    </button>
+<input
+class="form-control"
+name="guaranteed_wage">
+
+</div>
+
+<div class="col-md-4">
+
+<label>
+Adómentes keret
+</label>
+
+<input
+class="form-control"
+name="tax_free_income_limit">
+
+</div>
+
+</div>
+
+<br>
+
+<div class="row">
+
+<div class="col-md-4">
+
+<label>
+Átalányadó limit
+</label>
+
+<input
+class="form-control"
+name="revenue_limit">
+
+</div>
+
+</div>
+
+<br>
+
+<button
+class="btn btn-primary">
+
+Mentés
+
+</button>
 
 </form>
 
