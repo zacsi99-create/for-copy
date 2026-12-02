@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>
+
+    Adózók
+
+</h2>
+
+<table class="table table-striped">
+
+    <thead>
+
+    <tr>
+
+        <th>ID</th>
+
+        <th>Név</th>
+
+        <th>Adószám</th>
+
+        <th>Költséghányad</th>
+
+    </tr>
+
+    </thead>
+
+    <tbody>
+
+    {% for item in taxpayers %}
+
+    <tr>
+
+        <td>{{ item.id }}</td>
+
+        <td>{{ item.name }}</td>
+
+        <td>{{ item.tax_number }}</td>
+
+        <td>{{ item.cost_rate }}%</td>
+
+    </tr>
+
+    {% endfor %}
+
+    </tbody>
+
+</table>
+
+{% endblock %}
