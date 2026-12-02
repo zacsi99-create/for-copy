@@ -209,3 +209,100 @@ def revenue_summary(
         "year": year,
         "revenue": total
     }
+@app.post(
+    "/taxpayer/{taxpayer_id}/calculate"
+)
+def calculate_taxpayer(
+    taxpayer_id: int,
+    tax_year: int,
+    db: Session = Depends(get_db)
+):
+    taxpayer = db.query(
+    Taxpayer
+).get(
+    taxpayer_id
+)
+    config = db.query(
+    TaxYearConfig
+).filter(
+    TaxYearConfig.tax_year ==
+    tax_year
+).first()
+    revenues = db.query(
+    Revenue
+).all()
+
+year_revenue = sum(
+    x.amount
+    for x in revenues
+    if x.revenue_date.year ==
+    tax_year
+)result = calculate_tax(
+    year_revenue,
+    taxpayer.cost_rate,
+    config
+)entity = TaxCalculation(
+    taxpayer_id=taxpayer.id,
+
+    tax_year=tax_year,
+
+    revenue=year_revenue,
+
+    income=result["income"],
+
+    taxable_income=result[
+        "taxable_income"
+    ],
+
+    tb_amount=result["tb"],
+
+    szocho_amount=result["szocho"],
+
+    szja_amount=result["szja"]
+)db.add(entity)
+
+db.commit()
+@app.get(
+    "/tax-calculations"
+)
+def tax_calculations(
+    db: Session = Depends(get_db)
+):
+    return db.query(
+        TaxCalculation
+    ).all()@app.get(
+    "/dashboard"
+)
+def dashboard(
+    db: Session = Depends(get_db)
+):
+    revenues = db.query(
+    Revenue
+).all()
+
+calculations = db.query(
+    TaxCalculation
+).all()
+total_revenue = sum(
+    x.amount
+    for x in revenues
+)
+total_tb = sum(
+    x.tb_amount
+    for x in calculations
+)
+total_szocho = sum(
+    x.szocho_amount
+    for x in calculations
+)
+return {
+
+    "revenue": total_revenue,
+
+    "tb": total_tb,
+
+    "szocho": total_szocho,
+
+    "calculations":
+    len(calculations)
+}
