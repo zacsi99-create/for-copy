@@ -77,3 +77,13 @@ class TaxCalculationResponse(BaseModel):
 
     class Config:
         from_attributes = True
+class NavCredentialCreate(BaseModel):
+    taxpayer_id: int
+
+    login_name: str
+
+    password: str
+
+    signature_key: str
+
+    exchange_key: str
