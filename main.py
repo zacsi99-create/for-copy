@@ -1,0 +1,114 @@
+from fastapi import FastAPI
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from database import Base
+from database import engine
+from database import get_db
+
+from models import Taxpayer
+from models import TaxYearConfig
+
+from schemas import TaxpayerCreate
+from schemas import TaxpayerResponse
+from schemas import TaxYearConfigCreate
+
+from tax_engine import calculate_tax
+
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI(
+    title="Átalányadó Pro"
+)
+
+
+@app.get("/")
+def root():
+    return {"status": "ok"}
+
+
+@app.post("/taxpayers")
+def create_taxpayer(
+        taxpayer: TaxpayerCreate,
+        db: Session = Depends(get_db)
+):
+
+    entity = Taxpayer(
+        name=taxpayer.name,
+        tax_number=taxpayer.tax_number,
+        tax_identifier=taxpayer.tax_identifier,
+        taj_number=taxpayer.taj_number,
+        cost_rate=taxpayer.cost_rate
+    )
+
+    db.add(entity)
+
+    db.commit()
+
+    db.refresh(entity)
+
+    return entity
+
+
+@app.get(
+    "/taxpayers",
+    response_model=list[TaxpayerResponse]
+)
+def get_taxpayers(
+        db: Session = Depends(get_db)
+):
+    return db.query(Taxpayer).all()
+
+
+@app.post("/settings/taxyear")
+def create_year_config(
+        data: TaxYearConfigCreate,
+        db: Session = Depends(get_db)
+):
+
+    entity = TaxYearConfig(
+        tax_year=data.tax_year,
+        szja_rate=data.szja_rate,
+        tb_rate=data.tb_rate,
+        szocho_rate=data.szocho_rate,
+        minimum_wage=data.minimum_wage,
+        guaranteed_wage=data.guaranteed_wage,
+        tax_free_income_limit=data.tax_free_income_limit,
+        revenue_limit=data.revenue_limit
+    )
+
+    db.add(entity)
+
+    db.commit()
+
+    return {"saved": True}
+
+
+@app.get("/tax/calculate")
+def tax_calculation(
+
+        revenue: float,
+
+        cost_rate: int,
+
+        tax_year: int,
+
+        db: Session = Depends(get_db)
+):
+
+    config = db.query(
+        TaxYearConfig
+    ).filter(
+        TaxYearConfig.tax_year == tax_year
+    ).first()
+
+    if not config:
+        return {
+            "error": "TaxYearConfig not found"
+        }
+
+    return calculate_tax(
+        revenue,
+        cost_rate,
+        config
+    )
