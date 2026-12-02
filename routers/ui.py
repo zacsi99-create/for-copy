@@ -15,6 +15,10 @@ from models import (
     Taxpayer,
     TaxYearConfig,
     TaxCalculation
+from fastapi import Form
+from fastapi.responses import RedirectResponse
+
+from models import Taxpayer
 )
 
 router = APIRouter(
@@ -104,4 +108,56 @@ def settings(
             "request": request,
             "years": rows
         }
+    )
+@router.get("/taxpayers/new")
+def taxpayer_new(
+    request: Request
+):
+
+    return templates.TemplateResponse(
+        "taxpayer_form.html",
+        {
+            "request": request
+        }
+    )
+
+
+@router.post("/taxpayers/new")
+def taxpayer_create(
+
+    request: Request,
+
+    name: str = Form(...),
+
+    tax_number: str = Form(""),
+
+    tax_identifier: str = Form(""),
+
+    taj_number: str = Form(""),
+
+    cost_rate: int = Form(...),
+
+    db: Session = Depends(get_db)
+
+):
+
+    taxpayer = Taxpayer(
+        name=name,
+
+        tax_number=tax_number,
+
+        tax_identifier=tax_identifier,
+
+        taj_number=taj_number,
+
+        cost_rate=cost_rate
+    )
+
+    db.add(taxpayer)
+
+    db.commit()
+
+    return RedirectResponse(
+        url="/ui/taxpayers",
+        status_code=302
     )
