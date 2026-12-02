@@ -47,3 +47,62 @@ class TaxYearConfig(Base):
     tax_free_income_limit = Column(Float)
 
     revenue_limit = Column(Float)
+
+class Partner(Base):
+    __tablename__ = "partners"
+
+    id = Column(Integer, primary_key=True)
+
+    name = Column(String(255), nullable=False)
+
+    tax_number = Column(String(30))
+
+    email = Column(String(255))
+
+    phone = Column(String(50))
+
+class Invoice(Base):
+    __tablename__ = "invoices"
+
+    id = Column(Integer, primary_key=True)
+
+    invoice_number = Column(
+        String(100),
+        unique=True
+    )
+
+    partner_id = Column(
+        Integer,
+        ForeignKey("partners.id")
+    )
+
+    issue_date = Column(Date)
+
+    fulfillment_date = Column(Date)
+
+    gross_amount = Column(Float)
+
+    source = Column(
+        String(50),
+        default="MANUAL"
+    )
+
+    partner = relationship("Partner")
+
+class Revenue(Base):
+    __tablename__ = "revenues"
+
+    id = Column(Integer, primary_key=True)
+
+    invoice_id = Column(
+        Integer,
+        ForeignKey("invoices.id")
+    )
+
+    revenue_date = Column(Date)
+
+    amount = Column(Float)
+
+    invoice = relationship(
+        "Invoice"
+    )
