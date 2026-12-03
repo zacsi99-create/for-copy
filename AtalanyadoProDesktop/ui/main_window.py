@@ -5,8 +5,9 @@ from PySide6.QtWidgets import (
 
 from ui.dashboard_widget import DashboardWidget
 from ui.taxpayers_widget import TaxpayersWidget
-from ui.settings_widget import SettingsWidget
 from ui.revenues_widget import RevenuesWidget
+from ui.settings_widget import SettingsWidget
+from ui.calculator_widget import CalculatorWidget
 
 
 class MainWindow(QMainWindow):
@@ -41,8 +42,15 @@ class MainWindow(QMainWindow):
         )
 
         tabs.addTab(
+            CalculatorWidget(),
+            "Számítás"
+        )
+
+        tabs.addTab(
             SettingsWidget(),
             "Beállítások"
         )
 
-        self.setCentralWidget(tabs)
+        self.setCentralWidget(
+            tabs
+        )
