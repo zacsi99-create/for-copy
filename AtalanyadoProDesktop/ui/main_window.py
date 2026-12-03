@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
 from ui.dashboard_widget import DashboardWidget
 from ui.taxpayers_widget import TaxpayersWidget
 from ui.settings_widget import SettingsWidget
+from ui.revenues_widget import RevenuesWidget
 
 
 class MainWindow(QMainWindow):
@@ -13,8 +14,14 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("Átalányadó Pro")
-        self.resize(1200, 800)
+        self.setWindowTitle(
+            "Átalányadó Pro"
+        )
+
+        self.resize(
+            1400,
+            900
+        )
 
         tabs = QTabWidget()
 
@@ -26,6 +33,11 @@ class MainWindow(QMainWindow):
         tabs.addTab(
             TaxpayersWidget(),
             "Adózók"
+        )
+
+        tabs.addTab(
+            RevenuesWidget(),
+            "Bevételek"
         )
 
         tabs.addTab(
