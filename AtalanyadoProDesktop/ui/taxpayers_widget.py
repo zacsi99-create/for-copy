@@ -8,8 +8,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QTableWidget,
     QTableWidgetItem,
-    QComboBox,
-    QCheckBox,
     QTextEdit
 )
 
@@ -26,39 +24,10 @@ class TaxpayersWidget(QWidget):
         self.name_edit = QLineEdit()
         self.tax_number_edit = QLineEdit()
 
+        self.start_date_edit = QLineEdit()
+
         self.activity_name_edit = QLineEdit()
         self.activity_code_edit = QLineEdit()
-
-        self.tax_mode_combo = QComboBox()
-        self.tax_mode_combo.addItems([
-            "Átalányadózó",
-            "Vállalkozói SZJA"
-        ])
-
-        self.expense_ratio_combo = QComboBox()
-        self.expense_ratio_combo.addItems([
-            "40",
-            "80",
-            "90"
-        ])
-
-        self.vat_mode_combo = QComboBox()
-        self.vat_mode_combo.addItems([
-            "Alanyi mentes",
-            "ÁFA körös"
-        ])
-
-        self.pensioner_check = QCheckBox(
-            "Nyugdíjas"
-        )
-
-        self.insured_elsewhere_check = QCheckBox(
-            "36 órás munkaviszony"
-        )
-
-        self.suspended_check = QCheckBox(
-            "Szüneteltetett"
-        )
 
         self.notes_edit = QTextEdit()
 
@@ -68,15 +37,14 @@ class TaxpayersWidget(QWidget):
 
         self.table = QTableWidget()
 
-        self.table.setColumnCount(6)
+        self.table.setColumnCount(5)
 
         self.table.setHorizontalHeaderLabels([
             "ID",
             "Név",
             "Adószám",
-            "Költség %",
-            "ÁFA",
-            "Nyugdíjas"
+            "Tevékenység",
+            "ÖVTJ"
         ])
 
         form = QFormLayout()
@@ -92,6 +60,11 @@ class TaxpayersWidget(QWidget):
         )
 
         form.addRow(
+            "Kezdés dátuma",
+            self.start_date_edit
+        )
+
+        form.addRow(
             "Tevékenység",
             self.activity_name_edit
         )
@@ -99,33 +72,6 @@ class TaxpayersWidget(QWidget):
         form.addRow(
             "ÖVTJ",
             self.activity_code_edit
-        )
-
-        form.addRow(
-            "Adózási mód",
-            self.tax_mode_combo
-        )
-
-        form.addRow(
-            "Költséghányad",
-            self.expense_ratio_combo
-        )
-
-        form.addRow(
-            "ÁFA mód",
-            self.vat_mode_combo
-        )
-
-        form.addRow(
-            self.pensioner_check
-        )
-
-        form.addRow(
-            self.insured_elsewhere_check
-        )
-
-        form.addRow(
-            self.suspended_check
         )
 
         form.addRow(
@@ -180,16 +126,10 @@ class TaxpayersWidget(QWidget):
         self.name_edit.clear()
         self.tax_number_edit.clear()
 
+        self.start_date_edit.clear()
+
         self.activity_name_edit.clear()
         self.activity_code_edit.clear()
-
-        self.tax_mode_combo.setCurrentIndex(0)
-        self.expense_ratio_combo.setCurrentIndex(0)
-        self.vat_mode_combo.setCurrentIndex(0)
-
-        self.pensioner_check.setChecked(False)
-        self.insured_elsewhere_check.setChecked(False)
-        self.suspended_check.setChecked(False)
 
         self.notes_edit.clear()
 
@@ -215,34 +155,25 @@ class TaxpayersWidget(QWidget):
                 """
                 INSERT INTO taxpayers
                 (
-                    tax_number,
                     name,
+                    tax_number,
+                    start_date,
                     activity_name,
                     activity_code,
-                    tax_mode,
-                    expense_ratio,
-                    vat_mode,
-                    pensioner,
-                    insured_elsewhere,
-                    suspended,
-                    notes
+                    notes,
+                    active
                 )
                 VALUES
                 (
-                    ?,?,?,?,?,?,?,?,?,?,?
+                    ?,?,?,?,?,?,1
                 )
                 """,
                 (
-                    self.tax_number_edit.text().strip(),
                     self.name_edit.text().strip(),
+                    self.tax_number_edit.text().strip(),
+                    self.start_date_edit.text().strip(),
                     self.activity_name_edit.text().strip(),
                     self.activity_code_edit.text().strip(),
-                    self.tax_mode_combo.currentText(),
-                    int(self.expense_ratio_combo.currentText()),
-                    self.vat_mode_combo.currentText(),
-                    1 if self.pensioner_check.isChecked() else 0,
-                    1 if self.insured_elsewhere_check.isChecked() else 0,
-                    1 if self.suspended_check.isChecked() else 0,
                     self.notes_edit.toPlainText()
                 )
             )
@@ -253,30 +184,20 @@ class TaxpayersWidget(QWidget):
                 """
                 UPDATE taxpayers
                 SET
-                    tax_number=?,
                     name=?,
+                    tax_number=?,
+                    start_date=?,
                     activity_name=?,
                     activity_code=?,
-                    tax_mode=?,
-                    expense_ratio=?,
-                    vat_mode=?,
-                    pensioner=?,
-                    insured_elsewhere=?,
-                    suspended=?,
                     notes=?
                 WHERE id=?
                 """,
                 (
-                    self.tax_number_edit.text().strip(),
                     self.name_edit.text().strip(),
+                    self.tax_number_edit.text().strip(),
+                    self.start_date_edit.text().strip(),
                     self.activity_name_edit.text().strip(),
                     self.activity_code_edit.text().strip(),
-                    self.tax_mode_combo.currentText(),
-                    int(self.expense_ratio_combo.currentText()),
-                    self.vat_mode_combo.currentText(),
-                    1 if self.pensioner_check.isChecked() else 0,
-                    1 if self.insured_elsewhere_check.isChecked() else 0,
-                    1 if self.suspended_check.isChecked() else 0,
                     self.notes_edit.toPlainText(),
                     self.current_taxpayer_id
                 )
@@ -320,9 +241,8 @@ class TaxpayersWidget(QWidget):
                 id,
                 name,
                 tax_number,
-                expense_ratio,
-                vat_mode,
-                pensioner
+                activity_name,
+                activity_code
             FROM taxpayers
             ORDER BY name
             """
@@ -330,47 +250,53 @@ class TaxpayersWidget(QWidget):
 
         conn.close()
 
-        self.table.setRowCount(len(rows))
+        self.table.setRowCount(
+            len(rows)
+        )
 
         for row_idx, row in enumerate(rows):
 
             self.table.setItem(
                 row_idx,
                 0,
-                QTableWidgetItem(str(row["id"]))
+                QTableWidgetItem(
+                    str(row["id"])
+                )
             )
 
             self.table.setItem(
                 row_idx,
                 1,
-                QTableWidgetItem(row["name"] or "")
+                QTableWidgetItem(
+                    row["name"] or ""
+                )
             )
 
             self.table.setItem(
                 row_idx,
                 2,
-                QTableWidgetItem(row["tax_number"] or "")
+                QTableWidgetItem(
+                    row["tax_number"] or ""
+                )
             )
 
             self.table.setItem(
                 row_idx,
                 3,
-                QTableWidgetItem(str(row["expense_ratio"] or ""))
+                QTableWidgetItem(
+                    row["activity_name"] or ""
+                )
             )
 
             self.table.setItem(
                 row_idx,
                 4,
-                QTableWidgetItem(row["vat_mode"] or "")
-            )
-
-            self.table.setItem(
-                row_idx,
-                5,
                 QTableWidgetItem(
-                    "Igen" if row["pensioner"] else "Nem"
+                    row["activity_code"] or ""
                 )
             )
+
+        self.table.resizeColumnsToContents()
 
     def load_selected_taxpayer(self, row, column):
 
@@ -406,38 +332,16 @@ class TaxpayersWidget(QWidget):
             taxpayer["tax_number"] or ""
         )
 
+        self.start_date_edit.setText(
+            taxpayer["start_date"] or ""
+        )
+
         self.activity_name_edit.setText(
             taxpayer["activity_name"] or ""
         )
 
         self.activity_code_edit.setText(
             taxpayer["activity_code"] or ""
-        )
-
-        self.tax_mode_combo.setCurrentText(
-            taxpayer["tax_mode"] or "Átalányadózó"
-        )
-
-        self.expense_ratio_combo.setCurrentText(
-            str(
-                taxpayer["expense_ratio"] or 40
-            )
-        )
-
-        self.vat_mode_combo.setCurrentText(
-            taxpayer["vat_mode"] or "Alanyi mentes"
-        )
-
-        self.pensioner_check.setChecked(
-            bool(taxpayer["pensioner"])
-        )
-
-        self.insured_elsewhere_check.setChecked(
-            bool(taxpayer["insured_elsewhere"])
-        )
-
-        self.suspended_check.setChecked(
-            bool(taxpayer["suspended"])
         )
 
         self.notes_edit.setPlainText(
