@@ -1,12 +1,16 @@
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
+    QHBoxLayout,
     QFormLayout,
     QLineEdit,
     QPushButton,
     QMessageBox,
     QTableWidget,
-    QTableWidgetItem
+    QTableWidgetItem,
+    QComboBox,
+    QCheckBox,
+    QTextEdit
 )
 
 from database import get_connection
@@ -17,134 +21,146 @@ class TaxpayersWidget(QWidget):
     def __init__(self):
         super().__init__()
 
+        self.current_taxpayer_id = None
+
         self.name_edit = QLineEdit()
         self.tax_number_edit = QLineEdit()
 
+        self.activity_name_edit = QLineEdit()
+        self.activity_code_edit = QLineEdit()
+
+        self.tax_mode_combo = QComboBox()
+        self.tax_mode_combo.addItems([
+            "Átalányadózó",
+            "Vállalkozói SZJA"
+        ])
+
+        self.expense_ratio_combo = QComboBox()
+        self.expense_ratio_combo.addItems([
+            "40",
+            "80",
+            "90"
+        ])
+
+        self.vat_mode_combo = QComboBox()
+        self.vat_mode_combo.addItems([
+            "Alanyi mentes",
+            "ÁFA körös"
+        ])
+
+        self.pensioner_check = QCheckBox(
+            "Nyugdíjas"
+        )
+
+        self.insured_elsewhere_check = QCheckBox(
+            "36 órás munkaviszony"
+        )
+
+        self.suspended_check = QCheckBox(
+            "Szüneteltetett"
+        )
+
+        self.notes_edit = QTextEdit()
+
+        self.new_button = QPushButton("Új")
         self.save_button = QPushButton("Mentés")
+        self.delete_button = QPushButton("Törlés")
 
         self.table = QTableWidget()
 
-        self.table.setColumnCount(3)
+        self.table.setColumnCount(6)
 
         self.table.setHorizontalHeaderLabels([
             "ID",
             "Név",
-            "Adószám"
+            "Adószám",
+            "Költség %",
+            "ÁFA",
+            "Nyugdíjas"
         ])
 
         form = QFormLayout()
 
         form.addRow(
-            "Név:",
+            "Név",
             self.name_edit
         )
 
         form.addRow(
-            "Adószám:",
+            "Adószám",
             self.tax_number_edit
         )
 
         form.addRow(
+            "Tevékenység",
+            self.activity_name_edit
+        )
+
+        form.addRow(
+            "ÖVTJ",
+            self.activity_code_edit
+        )
+
+        form.addRow(
+            "Adózási mód",
+            self.tax_mode_combo
+        )
+
+        form.addRow(
+            "Költséghányad",
+            self.expense_ratio_combo
+        )
+
+        form.addRow(
+            "ÁFA mód",
+            self.vat_mode_combo
+        )
+
+        form.addRow(
+            self.pensioner_check
+        )
+
+        form.addRow(
+            self.insured_elsewhere_check
+        )
+
+        form.addRow(
+            self.suspended_check
+        )
+
+        form.addRow(
+            "Megjegyzés",
+            self.notes_edit
+        )
+
+        buttons = QHBoxLayout()
+
+        buttons.addWidget(
+            self.new_button
+        )
+
+        buttons.addWidget(
             self.save_button
+        )
+
+        buttons.addWidget(
+            self.delete_button
         )
 
         layout = QVBoxLayout()
 
         layout.addLayout(form)
+        layout.addLayout(buttons)
         layout.addWidget(self.table)
 
         self.setLayout(layout)
+
+        self.new_button.clicked.connect(
+            self.new_taxpayer
+        )
 
         self.save_button.clicked.connect(
             self.save_taxpayer
         )
 
-        self.load_taxpayers()
-
-    def save_taxpayer(self):
-
-        name = self.name_edit.text().strip()
-
-        tax_number = self.tax_number_edit.text().strip()
-
-        if not name:
-
-            QMessageBox.warning(
-                self,
-                "Hiba",
-                "A név kötelező."
-            )
-
-            return
-
-        conn = get_connection()
-
-        conn.execute(
-            """
-            INSERT INTO taxpayers
-            (
-                tax_number,
-                name
-            )
-            VALUES
-            (
-                ?,
-                ?
-            )
-            """,
-            (
-                tax_number,
-                name
-            )
-        )
-
-        conn.commit()
-        conn.close()
-
-        self.name_edit.clear()
-        self.tax_number_edit.clear()
-
-        self.load_taxpayers()
-
-    def load_taxpayers(self):
-
-        conn = get_connection()
-
-        rows = conn.execute(
-            """
-            SELECT
-                id,
-                name,
-                tax_number
-            FROM taxpayers
-            ORDER BY name
-            """
-        ).fetchall()
-
-        conn.close()
-
-        self.table.setRowCount(
-            len(rows)
-        )
-
-        for row_idx, row in enumerate(rows):
-
-            self.table.setItem(
-                row_idx,
-                0,
-                QTableWidgetItem(str(row["id"]))
-            )
-
-            self.table.setItem(
-                row_idx,
-                1,
-                QTableWidgetItem(row["name"])
-            )
-
-            self.table.setItem(
-                row_idx,
-                2,
-                QTableWidgetItem(
-                    row["tax_number"] or ""
-                )
-            )
+        self.delete_button
