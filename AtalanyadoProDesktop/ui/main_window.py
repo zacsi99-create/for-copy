@@ -8,6 +8,7 @@ from ui.taxpayers_widget import TaxpayersWidget
 from ui.revenues_widget import RevenuesWidget
 from ui.settings_widget import SettingsWidget
 from ui.calculator_widget import CalculatorWidget
+from ui.invoices_widget import InvoicesWidget
 
 
 class MainWindow(QMainWindow):
