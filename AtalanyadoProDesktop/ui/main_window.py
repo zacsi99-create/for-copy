@@ -9,7 +9,7 @@ from ui.revenues_widget import RevenuesWidget
 from ui.settings_widget import SettingsWidget
 from ui.calculator_widget import CalculatorWidget
 from ui.invoices_widget import InvoicesWidget
-
+from ui.payments_widget import PaymentsWidget
 
 class MainWindow(QMainWindow):
 
@@ -52,10 +52,15 @@ class MainWindow(QMainWindow):
             "Beállítások"
         )
 
+        tabs.addTab(
+    PaymentsWidget(),
+    "Kifizetések"
+    )
+        
         self.setCentralWidget(
             tabs
         )
         tabs.addTab(
     InvoicesWidget(),
     "Számlák"
-)
+    )
