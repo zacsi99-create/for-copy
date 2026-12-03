@@ -58,46 +58,6 @@ class TaxEngine:
 
         return dict(row)
 
-    def load_revenues(self):
-
-        conn = get_connection()
-
-        rows = conn.execute(
-            """
-            SELECT
-                tax_month,
-                revenue
-            FROM monthly_revenues
-            WHERE taxpayer_id = ?
-            AND tax_year = ?
-            ORDER BY tax_month
-            """,
-            (
-                self.taxpayer_id,
-                self.tax_year
-            )
-        ).fetchall()
-
-        conn.close()
-
-        result = {}
-
-        for month in range(1, 13):
-            result[month] = 0
-
-        for row in rows:
-            result[row["tax_month"]] = row["revenue"]
-
-        return result
-
-    def get_annual_revenue(self):
-
-        revenues = self.load_revenues()
-
-        return sum(
-            revenues.values()
-        )
-
     def get_income_ratio(self):
 
         ratio = self.taxpayer.get(
@@ -116,22 +76,176 @@ class TaxEngine:
 
         return 0.60
 
-    def calculate(self):
+    def load_payments(self):
 
-        annual_revenue = self.get_annual_revenue()
+        conn = get_connection()
 
-        income_ratio = self.get_income_ratio()
+        rows = conn.execute(
+            """
+            SELECT
+                id,
+                payment_date,
+                amount
+            FROM invoice_payments
+            WHERE taxpayer_id = ?
+            """
+            ,
+            (
+                self.taxpayer_id,
+            )
+        ).fetchall()
 
-        exempt_limit = self.settings[
-            "exempt_limit"
-        ]
+        conn.close()
 
-        pensioner = bool(
-            self.taxpayer["pensioner"]
+        return rows
+
+    def get_monthly_revenues(self):
+
+        revenues = {}
+
+        for month in range(1, 13):
+            revenues[month] = 0
+
+        payments = self.load_payments()
+
+        for row in payments:
+
+            payment_date = row["payment_date"]
+
+            payment_year = int(
+                payment_date[:4]
+            )
+
+            if payment_year != self.tax_year:
+                continue
+
+            payment_month = int(
+                payment_date[5:7]
+            )
+
+            revenues[payment_month] += (
+                row["amount"] or 0
+            )
+
+        return revenues
+
+    def get_annual_revenue(self):
+
+        revenues = self.get_monthly_revenues()
+
+        return sum(
+            revenues.values()
         )
 
-        insured_elsewhere = bool(
-            self.taxpayer["insured_elsewhere"]
+    def calculate_invoice_statuses(self):
+
+        conn = get_connection()
+
+        invoices = conn.execute(
+            """
+            SELECT
+                id,
+                gross_amount
+            FROM invoices
+            WHERE taxpayer_id = ?
+            """
+            ,
+            (
+                self.taxpayer_id,
+            )
+        ).fetchall()
+
+        result = []
+
+        for invoice in invoices:
+
+            paid = conn.execute(
+                """
+                SELECT
+                    COALESCE(
+                        SUM(amount),
+                        0
+                    ) total_paid
+                FROM invoice_payments
+                WHERE invoice_id = ?
+                """
+                ,
+                (
+                    invoice["id"],
+                )
+            ).fetchone()
+
+            paid_amount = (
+                paid["total_paid"] or 0
+            )
+
+            invoice_amount = (
+                invoice["gross_amount"] or 0
+            )
+
+            if paid_amount <= 0:
+
+                status = "Open"
+
+            elif paid_amount < invoice_amount:
+
+                status = "Partially Paid"
+
+            else:
+
+                status = "Paid"
+
+            conn.execute(
+                """
+                UPDATE invoices
+                SET status = ?
+                WHERE id = ?
+                """
+                ,
+                (
+                    status,
+                    invoice["id"]
+                )
+            )
+
+            result.append({
+
+                "invoice_id":
+                    invoice["id"],
+
+                "invoice_amount":
+                    invoice_amount,
+
+                "paid_amount":
+                    paid_amount,
+
+                "status":
+                    status
+            })
+
+        conn.commit()
+        conn.close()
+
+        return result
+
+    def calculate(self):
+
+        self.calculate_invoice_statuses()
+
+        annual_revenue = (
+            self.get_annual_revenue()
+        )
+
+        monthly_revenues = (
+            self.get_monthly_revenues()
+        )
+
+        income_ratio = (
+            self.get_income_ratio()
+        )
+
+        exempt_limit = (
+            self.settings["exempt_limit"]
         )
 
         income_base = (
@@ -142,6 +256,20 @@ class TaxEngine:
         taxable_income = max(
             0,
             income_base - exempt_limit
+        )
+
+        pensioner = bool(
+            self.taxpayer.get(
+                "pensioner",
+                0
+            )
+        )
+
+        insured_elsewhere = bool(
+            self.taxpayer.get(
+                "insured_elsewhere",
+                0
+            )
         )
 
         pension_tax = 0
@@ -198,6 +326,9 @@ class TaxEngine:
 
             "tax_year":
                 self.tax_year,
+
+            "monthly_revenues":
+                monthly_revenues,
 
             "annual_revenue":
                 round(
