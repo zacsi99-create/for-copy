@@ -2,7 +2,6 @@ from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QFormLayout,
-    QLabel,
     QPushButton,
     QComboBox,
     QTableWidget,
@@ -39,10 +38,12 @@ class CalculatorWidget(QWidget):
             "Érték"
         ])
 
+        layout = QVBoxLayout()
+
         form = QFormLayout()
 
         form.addRow(
-            "Adózó",
+            "Vállalkozó",
             self.taxpayer_combo
         )
 
@@ -51,11 +52,15 @@ class CalculatorWidget(QWidget):
             self.year_combo
         )
 
-        layout = QVBoxLayout()
-
         layout.addLayout(form)
-        layout.addWidget(self.calculate_button)
-        layout.addWidget(self.result_table)
+
+        layout.addWidget(
+            self.calculate_button
+        )
+
+        layout.addWidget(
+            self.result_table
+        )
 
         self.setLayout(layout)
 
@@ -97,12 +102,14 @@ class CalculatorWidget(QWidget):
             QMessageBox.warning(
                 self,
                 "Hiba",
-                "Nincs adózó."
+                "Nincs vállalkozó."
             )
 
             return
 
-        taxpayer_id = self.taxpayer_combo.currentData()
+        taxpayer_id = (
+            self.taxpayer_combo.currentData()
+        )
 
         tax_year = int(
             self.year_combo.currentText()
@@ -120,13 +127,83 @@ class CalculatorWidget(QWidget):
             rows = [
 
                 (
-                    "Adózó",
+                    "Vállalkozó",
                     result["taxpayer_name"]
                 ),
 
                 (
                     "Adóév",
                     str(result["tax_year"])
+                ),
+
+                (
+                    "Költséghányad",
+                    f'{result["expense_ratio"]}%'
+                ),
+
+                (
+                    "ÁFA mód",
+                    result["vat_mode"]
+                ),
+
+                (
+                    "Január",
+                    f'{result["monthly_revenues"][1]:,.0f} Ft'
+                ),
+
+                (
+                    "Február",
+                    f'{result["monthly_revenues"][2]:,.0f} Ft'
+                ),
+
+                (
+                    "Március",
+                    f'{result["monthly_revenues"][3]:,.0f} Ft'
+                ),
+
+                (
+                    "Április",
+                    f'{result["monthly_revenues"][4]:,.0f} Ft'
+                ),
+
+                (
+                    "Május",
+                    f'{result["monthly_revenues"][5]:,.0f} Ft'
+                ),
+
+                (
+                    "Június",
+                    f'{result["monthly_revenues"][6]:,.0f} Ft'
+                ),
+
+                (
+                    "Július",
+                    f'{result["monthly_revenues"][7]:,.0f} Ft'
+                ),
+
+                (
+                    "Augusztus",
+                    f'{result["monthly_revenues"][8]:,.0f} Ft'
+                ),
+
+                (
+                    "Szeptember",
+                    f'{result["monthly_revenues"][9]:,.0f} Ft'
+                ),
+
+                (
+                    "Október",
+                    f'{result["monthly_revenues"][10]:,.0f} Ft'
+                ),
+
+                (
+                    "November",
+                    f'{result["monthly_revenues"][11]:,.0f} Ft'
+                ),
+
+                (
+                    "December",
+                    f'{result["monthly_revenues"][12]:,.0f} Ft'
                 ),
 
                 (
@@ -175,6 +252,11 @@ class CalculatorWidget(QWidget):
                 ),
 
                 (
+                    "Éves adókedvezmény",
+                    f'{result["annual_tax_relief"]:,.0f} Ft'
+                ),
+
+                (
                     "Összes adó",
                     f'{result["total_tax"]:,.0f} Ft'
                 ),
@@ -182,11 +264,7 @@ class CalculatorWidget(QWidget):
                 (
                     "Nettó bevétel",
                     f'{result["net_income"]:,.0f} Ft'
-                )
-
-            ]
-
-            self.result_table.setRowCount(
+            .setRowCount(
                 len(rows)
             )
 
@@ -195,13 +273,17 @@ class CalculatorWidget(QWidget):
                 self.result_table.setItem(
                     row_idx,
                     0,
-                    QTableWidgetItem(row[0])
+                    QTableWidgetItem(
+                        row[0]
+                    )
                 )
 
                 self.result_table.setItem(
                     row_idx,
                     1,
-                    QTableWidgetItem(row[1])
+                    QTableWidgetItem(
+                        row[1]
+                    )
                 )
 
             self.result_table.resizeColumnsToContents()
