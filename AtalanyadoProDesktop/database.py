@@ -36,11 +36,9 @@ def initialize_database():
         vat_mode TEXT,
 
         pensioner INTEGER DEFAULT 0,
-
         insured_elsewhere INTEGER DEFAULT 0,
 
         suspended INTEGER DEFAULT 0,
-
         suspended_from TEXT,
         suspended_to TEXT,
 
@@ -60,6 +58,22 @@ def initialize_database():
         health_rate REAL,
         social_rate REAL,
         income_rate REAL
+    )
+    """)
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS monthly_revenues (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        taxpayer_id INTEGER NOT NULL,
+
+        tax_year INTEGER NOT NULL,
+        tax_month INTEGER NOT NULL,
+
+        revenue REAL DEFAULT 0,
+
+        FOREIGN KEY (taxpayer_id)
+        REFERENCES taxpayers(id)
     )
     """)
 
