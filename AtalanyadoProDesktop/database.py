@@ -72,6 +72,32 @@ def initialize_database():
     )
     """)
     
+        cur.execute("""
+    CREATE TABLE IF NOT EXISTS invoice_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        invoice_id INTEGER NOT NULL,
+
+        taxpayer_id INTEGER NOT NULL,
+
+        payment_date TEXT NOT NULL,
+
+        statement_number TEXT,
+
+        amount REAL NOT NULL,
+
+        payment_method TEXT,
+
+        notes TEXT,
+
+        FOREIGN KEY (invoice_id)
+        REFERENCES invoices(id),
+
+        FOREIGN KEY (taxpayer_id)
+        REFERENCES taxpayers(id)
+    )
+    """)
+    
     cur.execute("""
     CREATE TABLE IF NOT EXISTS tax_settings (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
