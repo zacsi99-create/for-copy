@@ -45,7 +45,33 @@ def initialize_database():
         notes TEXT
     )
     """)
+    
+        cur.execute("""
+    CREATE TABLE IF NOT EXISTS invoices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
 
+        taxpayer_id INTEGER NOT NULL,
+
+        invoice_number TEXT NOT NULL,
+
+        invoice_date TEXT,
+        due_date TEXT,
+
+        partner_name TEXT,
+
+        gross_amount REAL,
+
+        currency TEXT,
+
+        status TEXT,
+
+        notes TEXT,
+
+        FOREIGN KEY (taxpayer_id)
+        REFERENCES taxpayers(id)
+    )
+    """)
+    
     cur.execute("""
     CREATE TABLE IF NOT EXISTS tax_settings (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
