@@ -55,3 +55,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(
             tabs
         )
+        tabs.addTab(
+    InvoicesWidget(),
+    "Számlák"
+)
