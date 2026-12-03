@@ -18,17 +18,40 @@ def initialize_database():
     cur.execute("""
     CREATE TABLE IF NOT EXISTS taxpayers (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+
         tax_number TEXT,
         name TEXT NOT NULL,
-        tax_type TEXT,
+
         start_date TEXT,
-        active INTEGER DEFAULT 1
+
+        active INTEGER DEFAULT 1,
+
+        activity_name TEXT,
+        activity_code TEXT,
+
+        tax_mode TEXT,
+
+        expense_ratio INTEGER,
+
+        vat_mode TEXT,
+
+        pensioner INTEGER DEFAULT 0,
+
+        insured_elsewhere INTEGER DEFAULT 0,
+
+        suspended INTEGER DEFAULT 0,
+
+        suspended_from TEXT,
+        suspended_to TEXT,
+
+        notes TEXT
     )
     """)
 
     cur.execute("""
     CREATE TABLE IF NOT EXISTS tax_settings (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+
         tax_year INTEGER NOT NULL UNIQUE,
 
         exempt_limit REAL,
