@@ -76,6 +76,20 @@ def initialize_database():
         REFERENCES taxpayers(id)
     )
     """)
+    
+    CREATE TABLE IF NOT EXISTS monthly_revenues (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
 
+    taxpayer_id INTEGER NOT NULL,
+
+    tax_year INTEGER NOT NULL,
+    tax_month INTEGER NOT NULL,
+
+    revenue REAL DEFAULT 0,
+
+    FOREIGN KEY (taxpayer_id)
+    REFERENCES taxpayers(id)
+    )
+    
     conn.commit()
     conn.close()
