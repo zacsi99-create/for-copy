@@ -10,6 +10,7 @@ from ui.settings_widget import SettingsWidget
 from ui.calculator_widget import CalculatorWidget
 from ui.invoices_widget import InvoicesWidget
 from ui.payments_widget import PaymentsWidget
+from ui.taxpayer_profile_widget import TaxpayerProfileWidget
 
 class MainWindow(QMainWindow):
 
@@ -36,7 +37,12 @@ class MainWindow(QMainWindow):
             TaxpayersWidget(),
             "Adózók"
         )
-
+        
+        tabs.addTab(
+    TaxpayerProfileWidget(),
+    "Adózási profil"
+        )
+        
         tabs.addTab(
             RevenuesWidget(),
             "Bevételek"
