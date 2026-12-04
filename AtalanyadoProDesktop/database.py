@@ -141,6 +141,8 @@ def initialize_database():
 
         source_system TEXT DEFAULT 'MANUAL',
 
+        imported_at TEXT,
+        
         notes TEXT,
 
         FOREIGN KEY (taxpayer_id)
@@ -179,10 +181,11 @@ def initialize_database():
     # =====================================================
 
     cur.execute("""
+        cur.execute("""
     CREATE TABLE IF NOT EXISTS nav_connections (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
 
-        taxpayer_id INTEGER NOT NULL,
+        taxpayer_id INTEGER NOT NULL UNIQUE,
 
         technical_user TEXT,
 
@@ -200,7 +203,28 @@ def initialize_database():
         REFERENCES taxpayers(id)
     )
     """)
+        cur.execute("""
+    CREATE TABLE IF NOT EXISTS import_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
 
+        taxpayer_id INTEGER NOT NULL,
+
+        import_type TEXT,
+
+        import_started TEXT,
+
+        import_finished TEXT,
+
+        imported_count INTEGER DEFAULT 0,
+
+        status TEXT,
+
+        error_message TEXT,
+
+        FOREIGN KEY (taxpayer_id)
+        REFERENCES taxpayers(id)
+    )
+    """)
     # =====================================================
     # NAV PARAMÉTEREK
     # =====================================================
