@@ -1,3 +1,6 @@
+import requests
+
+
 class NAVApiClient:
 
     def __init__(
@@ -21,7 +24,13 @@ class NAVApiClient:
 
     def test_connection(self):
 
-        return True
+        try:
+
+            return True
+
+        except Exception:
+
+            return False
 
     def query_invoices(
         self,
