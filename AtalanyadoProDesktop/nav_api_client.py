@@ -6,7 +6,9 @@ class NAVApiClient:
         login_name,
         password,
         signature_key,
-        exchange_key
+        exchange_key,
+        tax_number,
+        software_id
     ):
 
         self.technical_user = technical_user
@@ -14,6 +16,8 @@ class NAVApiClient:
         self.password = password
         self.signature_key = signature_key
         self.exchange_key = exchange_key
+        self.tax_number = tax_number
+        self.software_id = software_id
 
     def test_connection(self):
 
