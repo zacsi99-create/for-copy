@@ -184,6 +184,7 @@ def initialize_database():
 
     cur.execute("""
         cur.execute("""
+        cur.execute("""
     CREATE TABLE IF NOT EXISTS nav_connections (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
 
@@ -195,9 +196,13 @@ def initialize_database():
 
         password TEXT,
 
+        tax_number TEXT,
+
         signature_key TEXT,
 
         exchange_key TEXT,
+
+        software_id TEXT,
 
         test_mode INTEGER DEFAULT 0,
 
