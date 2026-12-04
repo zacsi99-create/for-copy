@@ -1,4 +1,6 @@
-import requests
+from nav_online_invoice_service import (
+    NAVOnlineInvoiceService
+)
 
 
 class NAVApiClient:
@@ -14,23 +16,21 @@ class NAVApiClient:
         software_id
     ):
 
-        self.technical_user = technical_user
-        self.login_name = login_name
-        self.password = password
-        self.signature_key = signature_key
-        self.exchange_key = exchange_key
-        self.tax_number = tax_number
-        self.software_id = software_id
+        self.service = (
+            NAVOnlineInvoiceService(
+                technical_user,
+                login_name,
+                password,
+                tax_number,
+                signature_key,
+                exchange_key,
+                software_id
+            )
+        )
 
     def test_connection(self):
 
-        try:
-
-            return True
-
-        except Exception:
-
-            return False
+        return self.service.test_connection()
 
     def query_invoices(
         self,
@@ -38,4 +38,7 @@ class NAVApiClient:
         date_to
     ):
 
-        return []
+        return self.service.query_invoice_digest(
+            date_from,
+            date_to
+        )
