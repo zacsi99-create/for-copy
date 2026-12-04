@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from database import get_connection
 
 
@@ -10,7 +12,6 @@ class InvoiceImportService:
         invoice_date,
         completion_date,
         gross_amount,
-        partner_name,
         nav_transaction_id
     ):
 
@@ -20,19 +21,19 @@ class InvoiceImportService:
             """
             SELECT id
             FROM invoices
-            WHERE invoice_number = ?
-            AND taxpayer_id = ?
+            WHERE taxpayer_id = ?
+            AND invoice_number = ?
             """,
             (
-                invoice_number,
-                taxpayer_id
+                taxpayer_id,
+                invoice_number
             )
         ).fetchone()
 
         if existing:
 
             conn.close()
-            return
+            return False
 
         conn.execute(
             """
@@ -44,11 +45,12 @@ class InvoiceImportService:
                 completion_date,
                 gross_amount,
                 source_system,
+                imported_at,
                 nav_transaction_id
             )
             VALUES
             (
-                ?,?,?,?,?,?,?
+                ?,?,?,?,?,?,?,?
             )
             """,
             (
@@ -58,9 +60,12 @@ class InvoiceImportService:
                 completion_date,
                 gross_amount,
                 "NAV",
+                datetime.now().isoformat(),
                 nav_transaction_id
             )
         )
 
         conn.commit()
         conn.close()
+
+        return True
