@@ -11,7 +11,8 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QTextEdit,
     QDoubleSpinBox,
-    QDateEdit
+    QDateEdit,
+    QLabel
 )
 
 from PySide6.QtCore import QDate
@@ -28,6 +29,18 @@ class PaymentsWidget(QWidget):
 
         self.invoice_combo = QComboBox()
 
+        self.invoice_total_label = QLabel(
+            "Számla összege: 0 Ft"
+        )
+
+        self.paid_amount_label = QLabel(
+            "Kifizetve: 0 Ft"
+        )
+
+        self.remaining_amount_label = QLabel(
+            "Hátralék: 0 Ft"
+        )
+
         self.payment_date_edit = QDateEdit()
         self.payment_date_edit.setCalendarPopup(True)
         self.payment_date_edit.setDate(
@@ -39,16 +52,9 @@ class PaymentsWidget(QWidget):
         self.amount_edit = QDoubleSpinBox()
         self.amount_edit.setRange(
             0,
-            999999999
+            9999999999
         )
         self.amount_edit.setDecimals(0)
-
-        self.payment_method_combo = QComboBox()
-        self.payment_method_combo.addItems([
-            "Bank",
-            "Cash",
-            "Card"
-        ])
 
         self.notes_edit = QTextEdit()
 
@@ -56,20 +62,16 @@ class PaymentsWidget(QWidget):
         self.save_button = QPushButton("Mentés")
         self.delete_button = QPushButton("Törlés")
 
-        self.invoice_amount_label = QTableWidget()
-        self.invoice_amount_label.setVisible(False)
-
         self.table = QTableWidget()
 
-        self.table.setColumnCount(8)
+        self.table.setColumnCount(7)
 
         self.table.setHorizontalHeaderLabels([
             "ID",
             "Számla",
             "Dátum",
-            "Kivonat",
             "Összeg",
-            "Fizetés módja",
+            "Kivonat",
             "Vállalkozó",
             "Partner"
         ])
@@ -82,23 +84,30 @@ class PaymentsWidget(QWidget):
         )
 
         form.addRow(
+            self.invoice_total_label
+        )
+
+        form.addRow(
+            self.paid_amount_label
+        )
+
+        form.addRow(
+            self.remaining_amount_label
+        )
+
+        form.addRow(
             "Beérkezés dátuma",
             self.payment_date_edit
         )
 
         form.addRow(
-            "Bankkivonat",
+            "Kivonat sorszám",
             self.statement_number_edit
         )
 
         form.addRow(
-            "Beérkezett összeg",
+            "Összeg",
             self.amount_edit
-        )
-
-        form.addRow(
-            "Fizetési mód",
-            self.payment_method_combo
         )
 
         form.addRow(
@@ -144,6 +153,10 @@ class PaymentsWidget(QWidget):
             self.load_selected_payment
         )
 
+        self.invoice_combo.currentIndexChanged.connect(
+            self.refresh_balance
+        )
+
         self.load_invoices()
         self.load_payments()
 
@@ -172,6 +185,74 @@ class PaymentsWidget(QWidget):
                 row["id"]
             )
 
+        self.refresh_balance()
+
+    def refresh_balance(self):
+
+        if self.invoice_combo.count() == 0:
+            return
+
+        invoice_id = (
+            self.invoice_combo.currentData()
+        )
+
+        conn = get_connection()
+
+        invoice = conn.execute(
+            """
+            SELECT gross_amount
+            FROM invoices
+            WHERE id = ?
+            """,
+            (
+                invoice_id,
+            )
+        ).fetchone()
+
+        paid = conn.execute(
+            """
+            SELECT
+                COALESCE(
+                    SUM(amount),
+                    0
+                ) AS total_paid
+            FROM invoice_payments
+            WHERE invoice_id = ?
+            """,
+            (
+                invoice_id,
+            )
+        ).fetchone()
+
+        conn.close()
+
+        gross_amount = (
+            invoice["gross_amount"]
+            if invoice else 0
+        )
+
+        paid_amount = (
+            paid["total_paid"]
+            if paid else 0
+        )
+
+        remaining = (
+            gross_amount -
+            paid_amount
+        )
+
+        self.invoice_total_label.setText(
+            f"Számla összege: {gross_amount:,.0f} Ft"
+        )
+
+        self.paid_amount_label.setText(
+            f"Kifizetve: {paid_amount:,.0f} Ft"
+        )
+
+        self.remaining_amount_label.setText(
+            f"Hátralék: {remaining:,.0f} Ft"
+        )
+
     def new_payment(self):
 
         self.current_payment_id = None
@@ -184,32 +265,23 @@ class PaymentsWidget(QWidget):
 
         self.amount_edit.setValue(0)
 
-        self.payment_method_combo.setCurrentText(
-            "Bank"
-        )
-
         self.notes_edit.clear()
 
     def save_payment(self):
 
         if self.invoice_combo.count() == 0:
-
-            QMessageBox.warning(
-                self,
-                "Hiba",
-                "Nincs számla."
-            )
-
             return
 
-        invoice_id = self.invoice_combo.currentData()
+        invoice_id = (
+            self.invoice_combo.currentData()
+        )
 
         conn = get_connection()
 
         invoice = conn.execute(
             """
             SELECT
-                taxpayer_id
+                gross_amount
             FROM invoices
             WHERE id = ?
             """,
@@ -218,7 +290,65 @@ class PaymentsWidget(QWidget):
             )
         ).fetchone()
 
-        taxpayer_id = invoice["taxpayer_id"]
+        paid = conn.execute(
+            """
+            SELECT
+                COALESCE(
+                    SUM(amount),
+                    0
+                ) total_paid
+            FROM invoice_payments
+            WHERE invoice_id = ?
+            """
+            ,
+            (
+                invoice_id,
+            )
+        ).fetchone()
+
+        gross_amount = (
+            invoice["gross_amount"]
+        )
+
+        already_paid = (
+            paid["total_paid"]
+        )
+
+        if self.current_payment_id:
+
+            current = conn.execute(
+                """
+                SELECT amount
+                FROM invoice_payments
+                WHERE id = ?
+                """,
+                (
+                    self.current_payment_id,
+                )
+            ).fetchone()
+
+            already_paid -= (
+                current["amount"]
+            )
+
+        new_amount = (
+            self.amount_edit.value()
+        )
+
+        if (
+            already_paid +
+            new_amount
+        ) > gross_amount:
+
+            conn.close()
+
+            QMessageBox.warning(
+                self,
+                "Hiba",
+                "A számla túlfizetésre kerülne."
+            )
+
+            return
 
         if self.current_payment_id is None:
 
@@ -227,27 +357,23 @@ class PaymentsWidget(QWidget):
                 INSERT INTO invoice_payments
                 (
                     invoice_id,
-                    taxpayer_id,
                     payment_date,
-                    statement_number,
                     amount,
-                    payment_method,
+                    statement_number,
                     notes
                 )
                 VALUES
                 (
-                    ?,?,?,?,?,?,?
+                    ?,?,?,?,?
                 )
                 """,
                 (
                     invoice_id,
-                    taxpayer_id,
                     self.payment_date_edit.date().toString(
                         "yyyy-MM-dd"
                     ),
-                    self.statement_number_edit.text().strip(),
-                    self.amount_edit.value(),
-                    self.payment_method_combo.currentText(),
+                    new_amount,
+                    self.statement_number_edit.text(),
                     self.notes_edit.toPlainText()
                 )
             )
@@ -259,23 +385,19 @@ class PaymentsWidget(QWidget):
                 UPDATE invoice_payments
                 SET
                     invoice_id=?,
-                    taxpayer_id=?,
                     payment_date=?,
-                    statement_number=?,
                     amount=?,
-                    payment_method=?,
+                    statement_number=?,
                     notes=?
                 WHERE id=?
                 """,
                 (
                     invoice_id,
-                    taxpayer_id,
                     self.payment_date_edit.date().toString(
                         "yyyy-MM-dd"
                     ),
-                    self.statement_number_edit.text().strip(),
-                    self.amount_edit.value(),
-                    self.payment_method_combo.currentText(),
+                    new_amount,
+                    self.statement_number_edit.text(),
                     self.notes_edit.toPlainText(),
                     self.current_payment_id
                 )
@@ -284,6 +406,7 @@ class PaymentsWidget(QWidget):
         conn.commit()
         conn.close()
 
+        self.refresh_balance()
         self.load_payments()
 
     def delete_payment(self):
@@ -307,6 +430,8 @@ class PaymentsWidget(QWidget):
         conn.close()
 
         self.new_payment()
+
+        self.refresh_balance()
         self.load_payments()
 
     def load_payments(self):
@@ -319,16 +444,17 @@ class PaymentsWidget(QWidget):
                 p.id,
                 i.invoice_number,
                 p.payment_date,
-                p.statement_number,
                 p.amount,
-                p.payment_method,
-                t.name as taxpayer_name,
-                i.partner_name
+                p.statement_number,
+                t.name AS taxpayer_name,
+                pr.name AS partner_name
             FROM invoice_payments p
             JOIN invoices i
                 ON p.invoice_id = i.id
             JOIN taxpayers t
-                ON p.taxpayer_id = t.id
+                ON i.taxpayer_id = t.id
+            LEFT JOIN partners pr
+                ON i.partner_id = pr.id
             ORDER BY p.payment_date DESC
             """
         ).fetchall()
@@ -341,69 +467,25 @@ class PaymentsWidget(QWidget):
 
         for row_idx, row in enumerate(rows):
 
-            self.table.setItem(
-                row_idx,
-                0,
-                QTableWidgetItem(
-                    str(row["id"])
-                )
-            )
+            values = [
+                str(row["id"]),
+                row["invoice_number"] or "",
+                row["payment_date"] or "",
+                f'{row["amount"]:,.0f}',
+                row["statement_number"] or "",
+                row["taxpayer_name"] or "",
+                row["partner_name"] or ""
+            ]
 
-            self.table.setItem(
-                row_idx,
-                1,
-                QTableWidgetItem(
-                    row["invoice_number"] or ""
-                )
-            )
+            for col_idx, value in enumerate(values):
 
-            self.table.setItem(
-                row_idx,
-                2,
-                QTableWidgetItem(
-                    row["payment_date"] or ""
+                self.table.setItem(
+                    row_idx,
+                    col_idx,
+                    QTableWidgetItem(value)
                 )
-            )
 
-            self.table.setItem(
-                row_idx,
-                3,
-                QTableWidgetItem(
-                    row["statement_number"] or ""
-                )
-            )
-
-            self.table.setItem(
-                row_idx,
-                4,
-                QTableWidgetItem(
-                    f'{row["amount"]:,.0f}'
-                )
-            )
-
-            self.table.setItem(
-                row_idx,
-                5,
-                QTableWidgetItem(
-                    row["payment_method"] or ""
-                )
-            )
-
-            self.table.setItem(
-                row_idx,
-                6,
-                QTableWidgetItem(
-                    row["taxpayer_name"] or ""
-                )
-            )
-
-            self.table.setItem(
-                row_idx,
-                7,
-                QTableWidgetItem(
-                    row["partner_name"] or ""
-                )
-            )
+        self.table.resizeColumnsToContents()
 
     def load_selected_payment(self, row, column):
 
@@ -431,13 +513,16 @@ class PaymentsWidget(QWidget):
 
         self.current_payment_id = payment_id
 
-        index = self.invoice_combo.findData(
-            payment["invoice_id"]
+        invoice_index = (
+            self.invoice_combo.findData(
+                payment["invoice_id"]
+            )
         )
 
-        if index >= 0:
+        if invoice_index >= 0:
+
             self.invoice_combo.setCurrentIndex(
-                index
+                invoice_index
             )
 
         self.payment_date_edit.setDate(
@@ -447,18 +532,16 @@ class PaymentsWidget(QWidget):
             )
         )
 
-        self.statement_number_edit.setText(
-            payment["statement_number"] or ""
-        )
-
         self.amount_edit.setValue(
             payment["amount"] or 0
         )
 
-        self.payment_method_combo.setCurrentText(
-            payment["payment_method"] or "Bank"
+        self.statement_number_edit.setText(
+            payment["statement_number"] or ""
         )
 
         self.notes_edit.setPlainText(
             payment["notes"] or ""
         )
+
+        self.refresh_balance()
