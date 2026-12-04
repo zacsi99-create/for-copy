@@ -5,14 +5,14 @@ from PySide6.QtWidgets import (
 
 from ui.dashboard_widget import DashboardWidget
 from ui.taxpayers_widget import TaxpayersWidget
-from ui.revenues_widget import RevenuesWidget
-from ui.settings_widget import SettingsWidget
-from ui.calculator_widget import CalculatorWidget
-from ui.invoices_widget import InvoicesWidget
-from ui.payments_widget import PaymentsWidget
 from ui.taxpayer_profile_widget import TaxpayerProfileWidget
 from ui.partners_widget import PartnersWidget
+from ui.invoices_widget import InvoicesWidget
+from ui.payments_widget import PaymentsWidget
+from ui.calculator_widget import CalculatorWidget
 from ui.import_widget import ImportWidget
+from ui.settings_widget import SettingsWidget
+
 
 class MainWindow(QMainWindow):
 
@@ -39,15 +39,25 @@ class MainWindow(QMainWindow):
             TaxpayersWidget(),
             "Adózók"
         )
-        
+
         tabs.addTab(
-    TaxpayerProfileWidget(),
-    "Adózási profil"
+            TaxpayerProfileWidget(),
+            "Adózási profil"
         )
-        
+
         tabs.addTab(
-            RevenuesWidget(),
-            "Bevételek"
+            PartnersWidget(),
+            "Partnerek"
+        )
+
+        tabs.addTab(
+            InvoicesWidget(),
+            "Számlák"
+        )
+
+        tabs.addTab(
+            PaymentsWidget(),
+            "Kifizetések"
         )
 
         tabs.addTab(
@@ -56,27 +66,15 @@ class MainWindow(QMainWindow):
         )
 
         tabs.addTab(
+            ImportWidget(),
+            "NAV Import"
+        )
+
+        tabs.addTab(
             SettingsWidget(),
             "Beállítások"
         )
 
-        tabs.addTab(
-    PaymentsWidget(),
-    "Kifizetések"
-    )
-        
         self.setCentralWidget(
             tabs
         )
-        tabs.addTab(
-    InvoicesWidget(),
-    "Számlák"
-    )
-    tabs.addTab(
-    PartnersWidget(),
-    "Partnerek"
-    )
-    tabs.addTab(
-    ImportWidget(),
-    "NAV Import"
-    )
