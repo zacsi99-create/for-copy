@@ -12,6 +12,7 @@ from ui.invoices_widget import InvoicesWidget
 from ui.payments_widget import PaymentsWidget
 from ui.taxpayer_profile_widget import TaxpayerProfileWidget
 from ui.partners_widget import PartnersWidget
+from ui.import_widget import ImportWidget
 
 class MainWindow(QMainWindow):
 
@@ -74,4 +75,8 @@ class MainWindow(QMainWindow):
     tabs.addTab(
     PartnersWidget(),
     "Partnerek"
+    )
+    tabs.addTab(
+    ImportWidget(),
+    "NAV Import"
     )
