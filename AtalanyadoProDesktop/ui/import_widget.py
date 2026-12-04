@@ -16,6 +16,7 @@ from PySide6.QtCore import QDate
 from database import get_connection
 from nav_api_client import NAVApiClient
 
+
 class ImportWidget(QWidget):
 
     def __init__(self):
@@ -42,14 +43,12 @@ class ImportWidget(QWidget):
 
         self.date_from_edit = QDateEdit()
         self.date_from_edit.setCalendarPopup(True)
-
-        self.date_to_edit = QDateEdit()
-        self.date_to_edit.setCalendarPopup(True)
-
         self.date_from_edit.setDate(
             QDate.currentDate().addMonths(-1)
         )
 
+        self.date_to_edit = QDateEdit()
+        self.date_to_edit.setCalendarPopup(True)
         self.date_to_edit.setDate(
             QDate.currentDate()
         )
@@ -68,12 +67,13 @@ class ImportWidget(QWidget):
 
         self.log_table = QTableWidget()
 
-        self.log_table.setColumnCount(5)
+        self.log_table.setColumnCount(6)
 
         self.log_table.setHorizontalHeaderLabels([
             "ID",
             "Típus",
             "Indult",
+            "Befejezve",
             "Importált",
             "Státusz"
         ])
@@ -165,10 +165,15 @@ class ImportWidget(QWidget):
         )
 
         self.taxpayer_combo.currentIndexChanged.connect(
-            self.load_connection
+            self.on_taxpayer_changed
         )
 
         self.load_taxpayers()
+
+    def on_taxpayer_changed(self):
+
+        self.load_connection()
+        self.load_logs()
 
     def load_taxpayers(self):
 
@@ -196,10 +201,19 @@ class ImportWidget(QWidget):
             )
 
         if rows:
+
             self.load_connection()
             self.load_logs()
 
     def load_connection(self):
+
+        self.technical_user_edit.clear()
+        self.login_name_edit.clear()
+        self.password_edit.clear()
+        self.tax_number_edit.clear()
+        self.signature_key_edit.clear()
+        self.exchange_key_edit.clear()
+        self.software_id_edit.clear()
 
         if self.taxpayer_combo.count() == 0:
             return
@@ -222,14 +236,6 @@ class ImportWidget(QWidget):
         ).fetchone()
 
         conn.close()
-
-        self.technical_user_edit.clear()
-        self.login_name_edit.clear()
-        self.password_edit.clear()
-        self.tax_number_edit.clear()
-        self.signature_key_edit.clear()
-        self.exchange_key_edit.clear()
-        self.software_id_edit.clear()
 
         if row is None:
             return
@@ -265,6 +271,13 @@ class ImportWidget(QWidget):
     def save_connection(self):
 
         if self.taxpayer_combo.count() == 0:
+
+            QMessageBox.warning(
+                self,
+                "Hiba",
+                "Nincs vállalkozó."
+            )
+
             return
 
         taxpayer_id = (
@@ -325,10 +338,8 @@ class ImportWidget(QWidget):
                     signature_key,
                     exchange_key,
                     software_id
-                    import_finished,
                 )
                 VALUES
-                ?,
                 (
                     ?,?,?,?,?,?,?,?
                 )
@@ -354,7 +365,7 @@ class ImportWidget(QWidget):
             "NAV kapcsolat mentve."
         )
 
-        def test_connection(self):
+    def test_connection(self):
 
         try:
 
@@ -368,9 +379,7 @@ class ImportWidget(QWidget):
                 self.software_id_edit.text().strip()
             )
 
-            result = client.test_connection()
-
-            if result:
+            if client.test_connection():
 
                 QMessageBox.information(
                     self,
@@ -392,7 +401,7 @@ class ImportWidget(QWidget):
                 self,
                 "Hiba",
                 str(ex)
-        )
+            )
 
     def import_invoices(self):
 
@@ -412,20 +421,24 @@ class ImportWidget(QWidget):
                 taxpayer_id,
                 import_type,
                 import_started,
+                import_finished,
                 imported_count,
                 status
             )
             VALUES
             (
-                ?,?,?,?,?
+                ?,?,?,?,?,?
             )
             """,
             (
                 taxpayer_id,
                 "NAV_INVOICES",
                 self.date_from_edit.date().toString(
-                "yyyy-MM-dd"
-                )
+                    "yyyy-MM-dd"
+                ),
+                self.date_to_edit.date().toString(
+                    "yyyy-MM-dd"
+                ),
                 0,
                 "PENDING"
             )
@@ -439,10 +452,12 @@ class ImportWidget(QWidget):
         QMessageBox.information(
             self,
             "Információ",
-            "NAV import implementálása folyamatban."
+            "NAV import implementálása még nincs kész."
         )
 
     def load_logs(self):
+
+        self.log_table.setRowCount(0)
 
         if self.taxpayer_combo.count() == 0:
             return
@@ -459,13 +474,13 @@ class ImportWidget(QWidget):
                 id,
                 import_type,
                 import_started,
+                import_finished,
                 imported_count,
                 status
             FROM import_logs
             WHERE taxpayer_id = ?
             ORDER BY id DESC
-            """
-            ,
+            """,
             (
                 taxpayer_id,
             )
@@ -483,6 +498,7 @@ class ImportWidget(QWidget):
                 str(row["id"]),
                 row["import_type"] or "",
                 row["import_started"] or "",
+                row["import_finished"] or "",
                 str(row["imported_count"] or 0),
                 row["status"] or ""
             ]
