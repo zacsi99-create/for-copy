@@ -48,6 +48,11 @@ class PaymentsWidget(QWidget):
         )
 
         self.statement_number_edit = QLineEdit()
+        self.statement_date_edit = QDateEdit()
+        self.statement_date_edit.setCalendarPopup(True)
+        self.statement_date_edit.setDate(
+            QDate.currentDate()
+        )
 
         self.amount_edit = QDoubleSpinBox()
         self.amount_edit.setRange(
@@ -104,7 +109,11 @@ class PaymentsWidget(QWidget):
             "Kivonat sorszám",
             self.statement_number_edit
         )
-
+        form.addRow(
+            "Kivonat dátuma",
+            self.statement_date_edit
+        )
+        
         form.addRow(
             "Összeg",
             self.amount_edit
@@ -545,3 +554,72 @@ class PaymentsWidget(QWidget):
         )
 
         self.refresh_balance()
+    def update_invoice_status(
+        self,
+        invoice_id
+    ):
+
+        conn = get_connection()
+
+        invoice = conn.execute(
+            """
+            SELECT gross_amount
+            FROM invoices
+            WHERE id = ?
+            """,
+            (
+                invoice_id,
+            )
+        ).fetchone()
+
+        payments = conn.execute(
+            """
+            SELECT
+                COALESCE(
+                    SUM(amount),
+                    0
+                ) total_paid
+            FROM invoice_payments
+            WHERE invoice_id = ?
+            """,
+            (
+                invoice_id,
+            )
+        ).fetchone()
+
+        gross_amount = (
+            invoice["gross_amount"]
+            if invoice else 0
+        )
+
+        total_paid = (
+            payments["total_paid"]
+            if payments else 0
+        )
+
+        if total_paid <= 0:
+
+            status = "Open"
+
+        elif total_paid < gross_amount:
+
+            status = "Partially Paid"
+
+        else:
+
+            status = "Paid"
+
+        conn.execute(
+            """
+            UPDATE invoices
+            SET status = ?
+            WHERE id = ?
+            """,
+            (
+                status,
+                invoice_id
+            )
+        )
+
+        conn.commit()
+        conn.close()
