@@ -188,7 +188,7 @@ def initialize_database():
 
         login_name TEXT,
 
-        password_hash TEXT,
+        password TEXT,
 
         signature_key TEXT,
 
