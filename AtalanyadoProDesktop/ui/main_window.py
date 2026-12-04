@@ -11,6 +11,7 @@ from ui.calculator_widget import CalculatorWidget
 from ui.invoices_widget import InvoicesWidget
 from ui.payments_widget import PaymentsWidget
 from ui.taxpayer_profile_widget import TaxpayerProfileWidget
+from ui.partners_widget import PartnersWidget
 
 class MainWindow(QMainWindow):
 
@@ -69,4 +70,8 @@ class MainWindow(QMainWindow):
         tabs.addTab(
     InvoicesWidget(),
     "Számlák"
+    )
+    tabs.addTab(
+    PartnersWidget(),
+    "Partnerek"
     )
