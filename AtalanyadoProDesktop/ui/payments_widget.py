@@ -364,16 +364,17 @@ class PaymentsWidget(QWidget):
             conn.execute(
                 """
                 INSERT INTO invoice_payments
-                (
+               (
                     invoice_id,
                     payment_date,
                     amount,
                     statement_number,
+                    statement_date,
                     notes
                 )
                 VALUES
                 (
-                    ?,?,?,?,?
+                    ?,?,?,?,?,?
                 )
                 """,
                 (
@@ -383,6 +384,9 @@ class PaymentsWidget(QWidget):
                     ),
                     new_amount,
                     self.statement_number_edit.text(),
+                    self.statement_date_edit.date().toString(
+                    "yyyy-MM-dd"
+                    ),
                     self.notes_edit.toPlainText()
                 )
             )
