@@ -258,3 +258,29 @@ def initialize_database():
 
     conn.commit()
     conn.close()
+        # =====================================================
+    # IMPORT NAPLÓ
+    # =====================================================
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS import_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        taxpayer_id INTEGER NOT NULL,
+
+        import_type TEXT,
+
+        import_started TEXT,
+
+        import_finished TEXT,
+
+        imported_count INTEGER DEFAULT 0,
+
+        status TEXT,
+
+        error_message TEXT,
+
+        FOREIGN KEY (taxpayer_id)
+        REFERENCES taxpayers(id)
+    )
+    """)
