@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import QDate
 
 from database import get_connection
-
+from nav_api_client import NAVApiClient
 
 class ImportWidget(QWidget):
 
@@ -325,8 +325,10 @@ class ImportWidget(QWidget):
                     signature_key,
                     exchange_key,
                     software_id
+                    import_finished,
                 )
                 VALUES
+                ?,
                 (
                     ?,?,?,?,?,?,?,?
                 )
@@ -352,12 +354,44 @@ class ImportWidget(QWidget):
             "NAV kapcsolat mentve."
         )
 
-    def test_connection(self):
+        def test_connection(self):
 
-        QMessageBox.information(
-            self,
-            "Információ",
-            "NAV kapcsolat teszt implementálása folyamatban."
+        try:
+
+            client = NAVApiClient(
+                self.technical_user_edit.text().strip(),
+                self.login_name_edit.text().strip(),
+                self.password_edit.text().strip(),
+                self.signature_key_edit.text().strip(),
+                self.exchange_key_edit.text().strip(),
+                self.tax_number_edit.text().strip(),
+                self.software_id_edit.text().strip()
+            )
+
+            result = client.test_connection()
+
+            if result:
+
+                QMessageBox.information(
+                    self,
+                    "NAV",
+                    "Kapcsolat rendben."
+                )
+
+            else:
+
+                QMessageBox.warning(
+                    self,
+                    "NAV",
+                    "Kapcsolati hiba."
+                )
+
+        except Exception as ex:
+
+            QMessageBox.critical(
+                self,
+                "Hiba",
+                str(ex)
         )
 
     def import_invoices(self):
@@ -389,9 +423,9 @@ class ImportWidget(QWidget):
             (
                 taxpayer_id,
                 "NAV_INVOICES",
-                QDate.currentDate().toString(
-                    "yyyy-MM-dd"
-                ),
+                self.date_from_edit.date().toString(
+                "yyyy-MM-dd"
+                )
                 0,
                 "PENDING"
             )
