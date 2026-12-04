@@ -157,7 +157,7 @@ def initialize_database():
     # KIFIZETÉSEK
     # =====================================================
 
-    cur.execute("""
+        cur.execute("""
     CREATE TABLE IF NOT EXISTS invoice_payments (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
 
@@ -168,6 +168,8 @@ def initialize_database():
         amount REAL NOT NULL,
 
         statement_number TEXT,
+
+        statement_date TEXT,
 
         notes TEXT,
 
