@@ -39,7 +39,7 @@ def initialize_database():
     """)
 
     # =====================================================
-    # ÉVES ADÓZÓI PROFIL
+    # ADÓZÁSI PROFILOK
     # =====================================================
 
     cur.execute("""
@@ -111,4 +111,121 @@ def initialize_database():
 
     # =====================================================
     # SZÁMLÁK
- 
+    # =====================================================
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS invoices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        taxpayer_id INTEGER NOT NULL,
+
+        partner_id INTEGER,
+
+        invoice_number TEXT NOT NULL,
+
+        invoice_direction TEXT DEFAULT 'OUT',
+
+        invoice_date TEXT NOT NULL,
+
+        completion_date TEXT,
+
+        due_date TEXT,
+
+        gross_amount REAL NOT NULL,
+
+        currency TEXT DEFAULT 'HUF',
+
+        nav_transaction_id TEXT,
+
+        nav_invoice_operation TEXT,
+
+        source_system TEXT DEFAULT 'MANUAL',
+
+        notes TEXT,
+
+        FOREIGN KEY (taxpayer_id)
+        REFERENCES taxpayers(id),
+
+        FOREIGN KEY (partner_id)
+        REFERENCES partners(id)
+    )
+    """)
+
+    # =====================================================
+    # KIFIZETÉSEK
+    # =====================================================
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS invoice_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        invoice_id INTEGER NOT NULL,
+
+        payment_date TEXT NOT NULL,
+
+        amount REAL NOT NULL,
+
+        statement_number TEXT,
+
+        notes TEXT,
+
+        FOREIGN KEY (invoice_id)
+        REFERENCES invoices(id)
+    )
+    """)
+
+    # =====================================================
+    # NAV KAPCSOLATOK
+    # =====================================================
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS nav_connections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        taxpayer_id INTEGER NOT NULL,
+
+        technical_user TEXT,
+
+        login_name TEXT,
+
+        password_hash TEXT,
+
+        signature_key TEXT,
+
+        exchange_key TEXT,
+
+        test_mode INTEGER DEFAULT 0,
+
+        FOREIGN KEY (taxpayer_id)
+        REFERENCES taxpayers(id)
+    )
+    """)
+
+    # =====================================================
+    # NAV PARAMÉTEREK
+    # =====================================================
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS tax_settings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        tax_year INTEGER UNIQUE,
+
+        minimum_wage REAL,
+
+        guaranteed_wage REAL,
+
+        exempt_limit REAL,
+
+        pension_rate REAL,
+
+        health_rate REAL,
+
+        social_rate REAL,
+
+        income_rate REAL
+    )
+    """)
+
+    conn.commit()
+    conn.close()
