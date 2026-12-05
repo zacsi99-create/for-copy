@@ -1,3 +1,7 @@
+from datetime import datetime
+
+from PySide6.QtCore import QDate
+
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -11,10 +15,9 @@ from PySide6.QtWidgets import (
     QTableWidgetItem
 )
 
-from PySide6.QtCore import QDate
-
 from database import get_connection
 from nav_api_client import NAVApiClient
+from nav_import_service import InvoiceImportService
 
 
 class ImportWidget(QWidget):
@@ -412,48 +415,160 @@ class ImportWidget(QWidget):
             self.taxpayer_combo.currentData()
         )
 
+        started = datetime.now()
+
         conn = get_connection()
 
-        conn.execute(
+        cur = conn.execute(
             """
             INSERT INTO import_logs
             (
                 taxpayer_id,
                 import_type,
                 import_started,
-                import_finished,
-                imported_count,
                 status
             )
             VALUES
             (
-                ?,?,?,?,?,?
+                ?,?,?,?
             )
             """,
             (
                 taxpayer_id,
                 "NAV_INVOICES",
+                started.isoformat(),
+                "RUNNING"
+            )
+        )
+
+        log_id = cur.lastrowid
+
+        conn.commit()
+        conn.close()
+
+        imported_count = 0
+
+        try:
+
+            client = NAVApiClient(
+                self.technical_user_edit.text().strip(),
+                self.login_name_edit.text().strip(),
+                self.password_edit.text().strip(),
+                self.signature_key_edit.text().strip(),
+                self.exchange_key_edit.text().strip(),
+                self.tax_number_edit.text().strip(),
+                self.software_id_edit.text().strip()
+            )
+
+            invoices = client.query_invoices(
                 self.date_from_edit.date().toString(
                     "yyyy-MM-dd"
                 ),
                 self.date_to_edit.date().toString(
                     "yyyy-MM-dd"
-                ),
-                0,
-                "PENDING"
+                )
             )
-        )
 
-        conn.commit()
-        conn.close()
+            importer = (
+                InvoiceImportService()
+            )
 
-        self.load_logs()
+            for invoice in invoices:
 
-        QMessageBox.information(
-            self,
-            "Információ",
-            "NAV import implementálása még nincs kész."
-        )
+                if importer.import_invoice(
+                    taxpayer_id=taxpayer_id,
+                    invoice_number=invoice.get(
+                        "invoice_number",
+                        ""
+                    ),
+                    invoice_date=invoice.get(
+                        "invoice_date",
+                        ""
+                    ),
+                    completion_date=invoice.get(
+                        "completion_date",
+                        ""
+                    ),
+                    gross_amount=invoice.get(
+                        "gross_amount",
+                        0
+                    ),
+                    partner_name=invoice.get(
+                        "customer_name",
+                        ""
+                    ),
+                    partner_tax_number=invoice.get(
+                        "customer_tax_number",
+                        ""
+                    ),
+                    nav_transaction_id=invoice.get(
+                        "transaction_id",
+                        ""
+                    )
+                ):
+                    imported_count += 1
+
+            conn = get_connection()
+
+            conn.execute(
+                """
+                UPDATE import_logs
+                SET
+                    import_finished=?,
+                    imported_count=?,
+                    status='SUCCESS'
+                WHERE id=?
+                """,
+                (
+                    datetime.now().isoformat(),
+                    imported_count,
+                    log_id
+                )
+            )
+
+            conn.commit()
+            conn.close()
+
+            self.load_logs()
+
+            QMessageBox.information(
+                self,
+                "Import",
+                f"{imported_count} számla importálva."
+            )
+
+        except Exception as ex:
+
+            conn = get_connection()
+
+            conn.execute(
+                """
+                UPDATE import_logs
+                SET
+                    import_finished=?,
+                    imported_count=?,
+                    status='ERROR',
+                    error_message=?
+                WHERE id=?
+                """,
+                (
+                    datetime.now().isoformat(),
+                    imported_count,
+                    str(ex),
+                    log_id
+                )
+            )
+
+            conn.commit()
+            conn.close()
+
+            self.load_logs()
+
+            QMessageBox.critical(
+                self,
+                "Hiba",
+                str(ex)
+            )
 
     def load_logs(self):
 
@@ -480,7 +595,8 @@ class ImportWidget(QWidget):
             FROM import_logs
             WHERE taxpayer_id = ?
             ORDER BY id DESC
-            """,
+            """
+            ,
             (
                 taxpayer_id,
             )
