@@ -78,7 +78,6 @@ def initialize_database():
         UNIQUE (
             taxpayer_id,
             tax_year
-        )
     )
     """)
 
