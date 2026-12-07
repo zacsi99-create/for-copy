@@ -1,0 +1,5 @@
+D:\develop\AtalanyadoProDesktop>python main.py
+Traceback (most recent call last):
+  File "D:\develop\AtalanyadoProDesktop\main.py", line 3, in <module>
+    from PySide6.QtWidgets import QApplication
+ModuleNotFoundError: No module named 'PySide6'
