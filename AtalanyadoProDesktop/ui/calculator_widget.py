@@ -126,8 +126,8 @@ class CalculatorWidget(QWidget):
 
             result = engine.calculate()
 
-            monthly = result[
-                "monthly_revenues"
+             = result[
+                "_revenues"
             ]
 
             rows = [
@@ -174,7 +174,7 @@ class CalculatorWidget(QWidget):
 
                 (
                     "Május",
-                        f'{monthly[5\]:,.0f} Ft'
+                        f'{monthly[5]:,.0f} Ft'
                 ),
 
                 (
