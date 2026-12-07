@@ -23,7 +23,9 @@ class CalculatorWidget(QWidget):
         self.year_combo = QComboBox()
 
         for year in range(2025, 2036):
-            self.year_combo.addItem(str(year))
+            self.year_combo.addItem(
+                str(year)
+            )
 
         self.calculate_button = QPushButton(
             "Számítás"
@@ -107,15 +109,15 @@ class CalculatorWidget(QWidget):
 
             return
 
-        taxpayer_id = (
-            self.taxpayer_combo.currentData()
-        )
-
-        tax_year = int(
-            self.year_combo.currentText()
-        )
-
         try:
+
+            taxpayer_id = (
+                self.taxpayer_combo.currentData()
+            )
+
+            tax_year = int(
+                self.year_combo.currentText()
+            )
 
             engine = TaxEngine(
                 taxpayer_id,
@@ -123,6 +125,10 @@ class CalculatorWidget(QWidget):
             )
 
             result = engine.calculate()
+
+            monthly = result[
+                "monthly_revenues"
+            ]
 
             rows = [
 
@@ -148,62 +154,61 @@ class CalculatorWidget(QWidget):
 
                 (
                     "Január",
-                    f'{result["monthly_revenues"][1]:,.0f} Ft'
+                    f'{monthly[1]:,.0f} Ft'
                 ),
 
                 (
                     "Február",
-                    f'{result["monthly_revenues"][2]:,.0f} Ft'
+                    f'{monthly[2]:,.0f} Ft'
                 ),
 
                 (
                     "Március",
-                    f'{result["monthly_revenues"][3]:,.0f} Ft'
+                    f'{monthly[3]:,.0f} Ft'
                 ),
 
                 (
                     "Április",
-                    f'{result["monthly_revenues"][4]:,.0f} Ft'
+                    f'{monthly[4]:,.0f} Ft'
                 ),
 
                 (
                     "Május",
-                    f'{result["monthly_revenues"][5]:,.0f} Ft'
+                        f'{monthly[5\]:,.0f} Ft'
                 ),
 
                 (
-                    "Június",
-                    f'{result["monthly_revenues"][6]:,.0f} Ft'
+                    "Június                  f'{monthly[6]:,.0f} Ft'
                 ),
 
                 (
                     "Július",
-                    f'{result["monthly_revenues"][7]:,.0f} Ft'
+                    f'{monthly[7]:,.0f} Ft'
                 ),
 
                 (
                     "Augusztus",
-                    f'{result["monthly_revenues"][8]:,.0f} Ft'
+                    f'{monthly[8]:,.0f} Ft'
                 ),
 
                 (
                     "Szeptember",
-                    f'{result["monthly_revenues"][9]:,.0f} Ft'
+                    f'{monthly[9]:,.0f} Ft'
                 ),
 
                 (
                     "Október",
-                    f'{result["monthly_revenues"][10]:,.0f} Ft'
+                    f'{monthly[10]:,.0f} Ft'
                 ),
 
                 (
                     "November",
-                    f'{result["monthly_revenues"][11]:,.0f} Ft'
+                    f'{monthly[11]:,.0f} Ft'
                 ),
 
                 (
                     "December",
-                    f'{result["monthly_revenues"][12]:,.0f} Ft'
+                    f'{monthly[12]:,.0f} Ft'
                 ),
 
                 (
@@ -264,7 +269,11 @@ class CalculatorWidget(QWidget):
                 (
                     "Nettó bevétel",
                     f'{result["net_income"]:,.0f} Ft'
-            .setRowCount(
+                )
+
+            ]
+
+            self.result_table.setRowCount(
                 len(rows)
             )
 
@@ -273,17 +282,13 @@ class CalculatorWidget(QWidget):
                 self.result_table.setItem(
                     row_idx,
                     0,
-                    QTableWidgetItem(
-                        row[0]
-                    )
+                    QTableWidgetItem(row[0])
                 )
 
                 self.result_table.setItem(
                     row_idx,
                     1,
-                    QTableWidgetItem(
-                        row[1]
-                    )
+                    QTableWidgetItem(row[1])
                 )
 
             self.result_table.resizeColumnsToContents()
