@@ -23,9 +23,7 @@ class CalculatorWidget(QWidget):
         self.year_combo = QComboBox()
 
         for year in range(2025, 2036):
-            self.year_combo.addItem(
-                str(year)
-            )
+            self.year_combo.addItem(str(year))
 
         self.calculate_button = QPushButton(
             "Számítás"
@@ -40,8 +38,6 @@ class CalculatorWidget(QWidget):
             "Érték"
         ])
 
-        layout = QVBoxLayout()
-
         form = QFormLayout()
 
         form.addRow(
@@ -53,6 +49,8 @@ class CalculatorWidget(QWidget):
             "Adóév",
             self.year_combo
         )
+
+        layout = QVBoxLayout()
 
         layout.addLayout(form)
 
@@ -126,10 +124,6 @@ class CalculatorWidget(QWidget):
 
             result = engine.calculate()
 
-             = result[
-                "_revenues"
-            ]
-
             rows = [
 
                 (
@@ -153,73 +147,8 @@ class CalculatorWidget(QWidget):
                 ),
 
                 (
-                    "Január",
-                    f'{monthly[1]:,.0f} Ft'
-                ),
-
-                (
-                    "Február",
-                    f'{monthly[2]:,.0f} Ft'
-                ),
-
-                (
-                    "Március",
-                    f'{monthly[3]:,.0f} Ft'
-                ),
-
-                (
-                    "Április",
-                    f'{monthly[4]:,.0f} Ft'
-                ),
-
-                (
-                    "Május",
-                        f'{monthly[5]:,.0f} Ft'
-                ),
-
-                (
-                    "Június",                 
-                        f'{monthly[6]:,.0f} Ft'
-                ),
-
-                (
-                    "Július",
-                    f'{monthly[7]:,.0f} Ft'
-                ),
-
-                (
-                    "Augusztus",
-                    f'{monthly[8]:,.0f} Ft'
-                ),
-
-                (
-                    "Szeptember",
-                    f'{monthly[9]:,.0f} Ft'
-                ),
-
-                (
-                    "Október",
-                    f'{monthly[10]:,.0f} Ft'
-                ),
-
-                (
-                    "November",
-                    f'{monthly[11]:,.0f} Ft'
-                ),
-
-                (
-                    "December",
-                    f'{monthly[12]:,.0f} Ft'
-                ),
-
-                (
                     "Éves bevétel",
                     f'{result["annual_revenue"]:,.0f} Ft'
-                ),
-
-                (
-                    "Jövedelemhányad",
-                    f'{result["income_ratio"] * 100:.0f}%'
                 ),
 
                 (
@@ -278,7 +207,7 @@ class CalculatorWidget(QWidget):
                 len(rows)
             )
 
-                        for row_idx, row in enumerate(rows):
+            for row_idx, row in enumerate(rows):
 
                 self.result_table.setItem(
                     row_idx,
