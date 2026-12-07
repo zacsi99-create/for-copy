@@ -3,6 +3,8 @@ Traceback (most recent call last):
     from ui.main_window import MainWindow
   File "D:\develop\AtalanyadoProDesktop\ui\main_window.py", line 12, in <module>
     from ui.calculator_widget import CalculatorWidget
-  File "D:\develop\AtalanyadoProDesktop\ui\calculator_widget.py", line 129
-    = result[
+  File "D:\develop\AtalanyadoProDesktop\ui\calculator_widget.py", line 13, in <module>
+    from tax_engine import TaxEngine
+  File "D:\develop\AtalanyadoProDesktop\tax_engine.py", line 427
+    def get_invoice_balance(
 IndentationError: unexpected indent
