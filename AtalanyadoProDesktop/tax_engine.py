@@ -410,7 +410,7 @@ class TaxEngine:
                     0
                 ),
 
-            "pension_tax":
+            "tb_tax":
                 round(
                     pension_tax,
                     0
