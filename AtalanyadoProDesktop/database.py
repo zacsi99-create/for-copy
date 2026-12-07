@@ -28,31 +28,51 @@ def initialize_database():
     )
     """)
 
-    cur.execute("""
+        cur.execute("""
     CREATE TABLE IF NOT EXISTS taxpayer_profiles (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+
         taxpayer_id INTEGER NOT NULL,
+
         tax_year INTEGER NOT NULL,
+
         tax_mode TEXT,
+
         expense_ratio INTEGER,
+
         vat_mode TEXT,
+
         pensioner INTEGER DEFAULT 0,
+
         insured_elsewhere INTEGER DEFAULT 0,
+
+        student_full_time INTEGER DEFAULT 0,
+
         disabled_benefit INTEGER DEFAULT 0,
+
         young_under_25 INTEGER DEFAULT 0,
+
         mother_under_30 INTEGER DEFAULT 0,
+
         personal_allowance INTEGER DEFAULT 0,
-        monthly_tax_relief REAL DEFAULT 0,
+
+        children_count INTEGER DEFAULT 0,
+
+        eligible_children_count INTEGER DEFAULT 0,
+
+        family_allowance_amount REAL DEFAULT 0,
+
         active INTEGER DEFAULT 1,
+
         FOREIGN KEY (taxpayer_id)
             REFERENCES taxpayers(id),
+
         UNIQUE (
             taxpayer_id,
             tax_year
         )
     )
     """)
-
     cur.execute("""
     CREATE TABLE IF NOT EXISTS partners (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -191,3 +211,10 @@ def initialize_database():
 
     conn.commit()
     conn.close()
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS app_settings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        ui_font_size INTEGER DEFAULT 12
+    )
+    """)
