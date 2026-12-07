@@ -1,5 +1,6 @@
-D:\develop\AtalanyadoProDesktop>python main.py
 Traceback (most recent call last):
-  File "D:\develop\AtalanyadoProDesktop\main.py", line 3, in <module>
-    from PySide6.QtWidgets import QApplication
-ModuleNotFoundError: No module named 'PySide6'
+  File "D:\develop\AtalanyadoProDesktop\main.py", line 5, in <module>
+    from database import initialize_database
+  File "D:\develop\AtalanyadoProDesktop\database.py", line 160
+    cur.execute("""
+IndentationError: unexpected indent
