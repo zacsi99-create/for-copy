@@ -182,7 +182,6 @@ def initialize_database():
     # NAV KAPCSOLATOK
     # =====================================================
 
-    cur.execute("""
         cur.execute("""
      CREATE TABLE IF NOT EXISTS nav_connections (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
