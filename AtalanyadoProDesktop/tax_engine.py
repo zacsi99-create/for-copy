@@ -332,12 +332,16 @@ class TaxEngine:
             ] / 100
         )
 
-        total_tax = (
-            pension_tax +
-            health_tax +
-            social_tax +
-            income_tax
-        )
+        tb_tax = (
+    pension_tax +
+    health_tax
+)
+
+total_tax = (
+    tb_tax +
+    social_tax +
+    income_tax
+)
 
         monthly_tax_relief = (
             self.profile[
@@ -412,11 +416,11 @@ class TaxEngine:
 
             "tb_tax":
                 round(
-                    pension_tax,
+                    tb_tax,
                     0
                 ),
 
-            "health_tax":
+            "health_tax_internal":
                 round(
                     health_tax,
                     0
