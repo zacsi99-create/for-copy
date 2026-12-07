@@ -157,7 +157,7 @@ def initialize_database():
     # KIFIZETÉSEK
     # =====================================================
 
-        cur.execute("""
+    cur.execute("""
     CREATE TABLE IF NOT EXISTS invoice_payments (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
 
@@ -182,7 +182,7 @@ def initialize_database():
     # NAV KAPCSOLATOK
     # =====================================================
 
-        cur.execute("""
+    cur.execute("""
      CREATE TABLE IF NOT EXISTS nav_connections (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
 
@@ -207,7 +207,9 @@ def initialize_database():
         FOREIGN KEY (taxpayer_id)
         REFERENCES taxpayers(id)
     )
-    """)        cur.execute("""
+    """)        
+    
+    cur.execute("""
     CREATE TABLE IF NOT EXISTS import_logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
 
