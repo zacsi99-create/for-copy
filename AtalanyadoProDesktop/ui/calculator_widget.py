@@ -178,7 +178,8 @@ class CalculatorWidget(QWidget):
                 ),
 
                 (
-                    "Június                  f'{monthly[6]:,.0f} Ft'
+                    "Június",                 
+                        f'{monthly[6]:,.0f} Ft'
                 ),
 
                 (
