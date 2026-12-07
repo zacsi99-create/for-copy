@@ -277,7 +277,7 @@ class CalculatorWidget(QWidget):
                 len(rows)
             )
 
-            for row_idx, row in enumerate(rows):
+                        for row_idx, row in enumerate(rows):
 
                 self.result_table.setItem(
                     row_idx,
