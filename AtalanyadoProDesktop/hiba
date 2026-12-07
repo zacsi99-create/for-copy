@@ -3,7 +3,6 @@ Traceback (most recent call last):
     from ui.main_window import MainWindow
   File "D:\develop\AtalanyadoProDesktop\ui\main_window.py", line 12, in <module>
     from ui.calculator_widget import CalculatorWidget
-  File "D:\develop\AtalanyadoProDesktop\ui\calculator_widget.py", line 177
-    f'{monthly[5\]:,.0f} Ft'
-                 ^
-SyntaxError: unexpected character after line continuation character
+  File "D:\develop\AtalanyadoProDesktop\ui\calculator_widget.py", line 129
+    = result[
+IndentationError: unexpected indent
