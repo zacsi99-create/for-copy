@@ -6,7 +6,6 @@ from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QFormLayout,
-    QComboBox,
     QLineEdit,
     QPushButton,
     QMessageBox,
@@ -18,14 +17,13 @@ from PySide6.QtWidgets import (
 from database import get_connection
 from nav_api_client import NAVApiClient
 from nav_import_service import InvoiceImportService
+from ui.main_window import MainWindow
 
 
 class ImportWidget(QWidget):
 
     def __init__(self):
         super().__init__()
-
-        self.taxpayer_combo = QComboBox()
 
         self.technical_user_edit = QLineEdit()
 
@@ -82,11 +80,6 @@ class ImportWidget(QWidget):
         ])
 
         form = QFormLayout()
-
-        form.addRow(
-            "Vállalkozó",
-            self.taxpayer_combo
-        )
 
         form.addRow(
             "Technical User",
@@ -167,48 +160,18 @@ class ImportWidget(QWidget):
             self.import_invoices
         )
 
-        self.taxpayer_combo.currentIndexChanged.connect(
-            self.on_taxpayer_changed
-        )
-
-        self.load_taxpayers()
-
-    def on_taxpayer_changed(self):
-
         self.load_connection()
         self.load_logs()
 
-    def load_taxpayers(self):
+    def get_taxpayer_id(self):
 
-        self.taxpayer_combo.clear()
-
-        conn = get_connection()
-
-        rows = conn.execute(
-            """
-            SELECT
-                id,
-                name
-            FROM taxpayers
-            ORDER BY name
-            """
-        ).fetchall()
-
-        conn.close()
-
-        for row in rows:
-
-            self.taxpayer_combo.addItem(
-                row["name"],
-                row["id"]
-            )
-
-        if rows:
-
-            self.load_connection()
-            self.load_logs()
+        return (
+            MainWindow.get_current_taxpayer_id()
+        )
 
     def load_connection(self):
+
+        taxpayer_id = self.get_taxpayer_id()
 
         self.technical_user_edit.clear()
         self.login_name_edit.clear()
@@ -218,12 +181,8 @@ class ImportWidget(QWidget):
         self.exchange_key_edit.clear()
         self.software_id_edit.clear()
 
-        if self.taxpayer_combo.count() == 0:
+        if taxpayer_id is None:
             return
-
-        taxpayer_id = (
-            self.taxpayer_combo.currentData()
-        )
 
         conn = get_connection()
 
@@ -273,19 +232,17 @@ class ImportWidget(QWidget):
 
     def save_connection(self):
 
-        if self.taxpayer_combo.count() == 0:
+        taxpayer_id = self.get_taxpayer_id()
+
+        if taxpayer_id is None:
 
             QMessageBox.warning(
                 self,
                 "Hiba",
-                "Nincs vállalkozó."
+                "Nincs aktív vállalkozó."
             )
 
             return
-
-        taxpayer_id = (
-            self.taxpayer_combo.currentData()
-        )
 
         conn = get_connection()
 
@@ -299,6 +256,16 @@ class ImportWidget(QWidget):
                 taxpayer_id,
             )
         ).fetchone()
+
+        values = (
+            self.technical_user_edit.text().strip(),
+            self.login_name_edit.text().strip(),
+            self.password_edit.text().strip(),
+            self.tax_number_edit.text().strip(),
+            self.signature_key_edit.text().strip(),
+            self.exchange_key_edit.text().strip(),
+            self.software_id_edit.text().strip()
+        )
 
         if existing:
 
@@ -315,15 +282,8 @@ class ImportWidget(QWidget):
                     software_id=?
                 WHERE taxpayer_id=?
                 """,
-                (
-                    self.technical_user_edit.text().strip(),
-                    self.login_name_edit.text().strip(),
-                    self.password_edit.text().strip(),
-                    self.tax_number_edit.text().strip(),
-                    self.signature_key_edit.text().strip(),
-                    self.exchange_key_edit.text().strip(),
-                    self.software_id_edit.text().strip(),
-                    taxpayer_id
+                values + (
+                    taxpayer_id,
                 )
             )
 
@@ -349,14 +309,7 @@ class ImportWidget(QWidget):
                 """,
                 (
                     taxpayer_id,
-                    self.technical_user_edit.text().strip(),
-                    self.login_name_edit.text().strip(),
-                    self.password_edit.text().strip(),
-                    self.tax_number_edit.text().strip(),
-                    self.signature_key_edit.text().strip(),
-                    self.exchange_key_edit.text().strip(),
-                    self.software_id_edit.text().strip()
-                )
+                ) + values
             )
 
         conn.commit()
@@ -408,12 +361,10 @@ class ImportWidget(QWidget):
 
     def import_invoices(self):
 
-        if self.taxpayer_combo.count() == 0:
-            return
+        taxpayer_id = self.get_taxpayer_id()
 
-        taxpayer_id = (
-            self.taxpayer_combo.currentData()
-        )
+        if taxpayer_id is None:
+            return
 
         started = datetime.now()
 
@@ -574,12 +525,12 @@ class ImportWidget(QWidget):
 
         self.log_table.setRowCount(0)
 
-        if self.taxpayer_combo.count() == 0:
-            return
-
         taxpayer_id = (
-            self.taxpayer_combo.currentData()
+            self.get_taxpayer_id()
         )
+
+        if taxpayer_id is None:
+            return
 
         conn = get_connection()
 
@@ -595,8 +546,7 @@ class ImportWidget(QWidget):
             FROM import_logs
             WHERE taxpayer_id = ?
             ORDER BY id DESC
-            """
-            ,
+            """,
             (
                 taxpayer_id,
             )
