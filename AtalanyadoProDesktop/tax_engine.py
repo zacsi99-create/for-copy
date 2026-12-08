@@ -13,9 +13,7 @@ class TaxEngine:
         self.tax_year = tax_year
 
         self.taxpayer = self.load_taxpayer()
-
         self.profile = self.load_profile()
-
         self.settings = self.load_settings()
 
     def load_taxpayer(self):
@@ -206,7 +204,8 @@ class TaxEngine:
             JOIN invoices i
                 ON ip.invoice_id = i.id
             WHERE i.taxpayer_id = ?
-            """,
+            """
+            ,
             (
                 self.taxpayer_id,
             )
@@ -223,9 +222,7 @@ class TaxEngine:
         for month in range(1, 13):
             result[month] = 0
 
-        payments = self.load_payments()
-
-        for payment in payments:
+        for payment in self.load_payments():
 
             payment_date = (
                 payment["payment_date"]
@@ -420,26 +417,16 @@ class TaxEngine:
         )
 
         minimum_tb_base = (
-
-            self.settings[
-                "minimum_wage"
-            ]
-
+            self.settings["minimum_wage"]
             *
-
             self.settings[
                 "tb_minimum_base_multiplier"
             ]
         )
 
         minimum_social_base = (
-
-            self.settings[
-                "minimum_wage"
-            ]
-
+            self.settings["minimum_wage"]
             *
-
             self.settings[
                 "social_minimum_base_multiplier"
             ]
@@ -493,7 +480,6 @@ class TaxEngine:
             )
 
         gross_income_tax = (
-
             taxable_income
             *
             self.settings[
@@ -503,7 +489,6 @@ class TaxEngine:
         )
 
         tax_credit = (
-
             taxable_income
             *
             self.settings[
