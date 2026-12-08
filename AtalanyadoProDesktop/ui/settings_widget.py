@@ -21,28 +21,73 @@ class SettingsWidget(QWidget):
         self.year_spin = QSpinBox()
         self.year_spin.setRange(2025, 2035)
 
-        self.exempt_limit = QDoubleSpinBox()
-        self.exempt_limit.setRange(0, 999999999)
-        self.exempt_limit.setDecimals(0)
+        self.font_size_spin = QSpinBox()
+        self.font_size_spin.setRange(8, 32)
+        self.font_size_spin.setValue(12)
 
-        self.pension_rate = QDoubleSpinBox()
-        self.pension_rate.setRange(0, 100)
-        self.pension_rate.setDecimals(2)
+        self.minimum_wage_spin = QDoubleSpinBox()
+        self.minimum_wage_spin.setRange(
+            0,
+            999999999
+        )
+        self.minimum_wage_spin.setDecimals(0)
 
-        self.health_rate = QDoubleSpinBox()
-        self.health_rate.setRange(0, 100)
-        self.health_rate.setDecimals(2)
+        self.guaranteed_wage_spin = (
+            QDoubleSpinBox()
+        )
 
-        self.social_rate = QDoubleSpinBox()
-        self.social_rate.setRange(0, 100)
-        self.social_rate.setDecimals(2)
+        self.guaranteed_wage_spin.setRange(
+            0,
+            999999999
+        )
 
-        self.income_rate = QDoubleSpinBox()
-        self.income_rate.setRange(0, 100)
-        self.income_rate.setDecimals(2)
+        self.guaranteed_wage_spin.setDecimals(0)
 
-        self.load_button = QPushButton("Betöltés")
-        self.save_button = QPushButton("Mentés")
+        self.exempt_limit_spin = (
+            QDoubleSpinBox()
+        )
+
+        self.exempt_limit_spin.setRange(
+            0,
+            999999999
+        )
+
+        self.exempt_limit_spin.setDecimals(0)
+
+        self.tb_rate_spin = (
+            QDoubleSpinBox()
+        )
+
+        self.tb_rate_spin.setRange(0, 100)
+
+        self.social_rate_spin = (
+            QDoubleSpinBox()
+        )
+
+        self.social_rate_spin.setRange(0, 100)
+
+        self.income_tax_rate_spin = (
+            QDoubleSpinBox()
+        )
+
+        self.income_tax_rate_spin.setRange(0, 100)
+
+        self.tax_credit_rate_spin = (
+            QDoubleSpinBox()
+        )
+
+        self.tax_credit_rate_spin.setRange(
+            0,
+            100
+        )
+
+        self.load_button = QPushButton(
+            "Betöltés"
+        )
+
+        self.save_button = QPushButton(
+            "Mentés"
+        )
 
         form = QFormLayout()
 
@@ -52,40 +97,61 @@ class SettingsWidget(QWidget):
         )
 
         form.addRow(
+            "Betűméret",
+            self.font_size_spin
+        )
+
+        form.addRow(
+            "Minimálbér",
+            self.minimum_wage_spin
+        )
+
+        form.addRow(
+            "Garantált bérminimum",
+            self.guaranteed_wage_spin
+        )
+
+        form.addRow(
             "Adómentes keret",
-            self.exempt_limit
+            self.exempt_limit_spin
         )
 
         form.addRow(
-            "Nyugdíjjárulék %",
-            self.pension_rate
-        )
-
-        form.addRow(
-            "Egészségbiztosítás %",
-            self.health_rate
+            "TB járulék %",
+            self.tb_rate_spin
         )
 
         form.addRow(
             "Szocho %",
-            self.social_rate
+            self.social_rate_spin
         )
 
         form.addRow(
             "SZJA %",
-            self.income_rate
+            self.income_tax_rate_spin
+        )
+
+        form.addRow(
+            "Adójóváírás %",
+            self.tax_credit_rate_spin
         )
 
         buttons = QHBoxLayout()
 
-        buttons.addWidget(self.load_button)
-        buttons.addWidget(self.save_button)
+        buttons.addWidget(
+            self.load_button
+        )
+
+        buttons.addWidget(
+            self.save_button
+        )
 
         layout = QVBoxLayout()
 
-        title = QLabel("Adóparaméterek")
+        layout.addWidget(
+            QLabel("Beállítások")
+        )
 
-        layout.addWidget(title)
         layout.addLayout(form)
         layout.addLayout(buttons)
 
@@ -103,21 +169,38 @@ class SettingsWidget(QWidget):
             self.load_settings
         )
 
-        self.load_default_values()
-
+        self.load_defaults()
         self.load_settings()
 
-    def load_default_values(self):
+    def load_defaults(self):
 
-        self.exempt_limit.setValue(1200000)
+        self.minimum_wage_spin.setValue(
+            290800
+        )
 
-        self.pension_rate.setValue(10)
+        self.guaranteed_wage_spin.setValue(
+            348800
+        )
 
-        self.health_rate.setValue(7)
+        self.exempt_limit_spin.setValue(
+            1200000
+        )
 
-        self.social_rate.setValue(13)
+        self.tb_rate_spin.setValue(
+            18.5
+        )
 
-        self.income_rate.setValue(15)
+        self.social_rate_spin.setValue(
+            13
+        )
+
+        self.income_tax_rate_spin.setValue(
+            15
+        )
+
+        self.tax_credit_rate_spin.setValue(
+            0
+        )
 
     def load_settings(self):
 
@@ -131,35 +214,44 @@ class SettingsWidget(QWidget):
             FROM tax_settings
             WHERE tax_year = ?
             """,
-            (year,)
+            (
+                year,
+            )
         ).fetchone()
 
         conn.close()
 
         if row is None:
 
-            self.load_default_values()
-
+            self.load_defaults()
             return
 
-        self.exempt_limit.setValue(
+        self.minimum_wage_spin.setValue(
+            row["minimum_wage"] or 0
+        )
+
+        self.guaranteed_wage_spin.setValue(
+            row["guaranteed_wage"] or 0
+        )
+
+        self.exempt_limit_spin.setValue(
             row["exempt_limit"] or 0
         )
 
-        self.pension_rate.setValue(
-            row["pension_rate"] or 0
+        self.tb_rate_spin.setValue(
+            row["tb_rate"] or 0
         )
 
-        self.health_rate.setValue(
-            row["health_rate"] or 0
-        )
-
-        self.social_rate.setValue(
+        self.social_rate_spin.setValue(
             row["social_rate"] or 0
         )
 
-        self.income_rate.setValue(
-            row["income_rate"] or 0
+        self.income_tax_rate_spin.setValue(
+            row["income_tax_rate"] or 0
+        )
+
+        self.tax_credit_rate_spin.setValue(
+            row["tax_credit_rate"] or 0
         )
 
     def save_settings(self):
@@ -174,8 +266,27 @@ class SettingsWidget(QWidget):
             FROM tax_settings
             WHERE tax_year = ?
             """,
-            (year,)
+            (
+                year,
+            )
         ).fetchone()
+
+        values = (
+
+            self.minimum_wage_spin.value(),
+
+            self.guaranteed_wage_spin.value(),
+
+            self.exempt_limit_spin.value(),
+
+            self.tb_rate_spin.value(),
+
+            self.social_rate_spin.value(),
+
+            self.income_tax_rate_spin.value(),
+
+            self.tax_credit_rate_spin.value()
+        )
 
         if existing:
 
@@ -183,20 +294,18 @@ class SettingsWidget(QWidget):
                 """
                 UPDATE tax_settings
                 SET
-                    exempt_limit = ?,
-                    pension_rate = ?,
-                    health_rate = ?,
-                    social_rate = ?,
-                    income_rate = ?
-                WHERE tax_year = ?
-                """,
-                (
-                    self.exempt_limit.value(),
-                    self.pension_rate.value(),
-                    self.health_rate.value(),
-                    self.social_rate.value(),
-                    self.income_rate.value(),
-                    year
+                    minimum_wage=?,
+                    guaranteed_wage=?,
+                    exempt_limit=?,
+                    tb_rate=?,
+                    social_rate=?,
+                    income_tax_rate=?,
+                    tax_credit_rate=?
+                WHERE tax_year=?
+                """
+                ,
+                values + (
+                    year,
                 )
             )
 
@@ -207,30 +316,23 @@ class SettingsWidget(QWidget):
                 INSERT INTO tax_settings
                 (
                     tax_year,
+                    minimum_wage,
+                    guaranteed_wage,
                     exempt_limit,
-                    pension_rate,
-                    health_rate,
+                    tb_rate,
                     social_rate,
-                    income_rate
+                    income_tax_rate,
+                    tax_credit_rate
                 )
                 VALUES
                 (
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?
+                    ?,?,?,?,?,?,?,?
                 )
-                """,
+                """
+                ,
                 (
                     year,
-                    self.exempt_limit.value(),
-                    self.pension_rate.value(),
-                    self.health_rate.value(),
-                    self.social_rate.value(),
-                    self.income_rate.value()
-                )
+                ) + values
             )
 
         conn.commit()
@@ -239,5 +341,5 @@ class SettingsWidget(QWidget):
         QMessageBox.information(
             self,
             "Mentés",
-            f"A {year}. évi adóparaméterek mentve."
+            "Beállítások mentve."
         )
