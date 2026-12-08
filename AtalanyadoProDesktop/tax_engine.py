@@ -5,15 +5,17 @@ class TaxEngine:
 
     def __init__(
         self,
-        taxpayer_id: int,
-        tax_year: int
+        taxpayer_id,
+        tax_year
     ):
 
         self.taxpayer_id = taxpayer_id
         self.tax_year = tax_year
 
         self.taxpayer = self.load_taxpayer()
+
         self.profile = self.load_profile()
+
         self.settings = self.load_settings()
 
     def load_taxpayer(self):
@@ -85,19 +87,36 @@ class TaxEngine:
 
         conn.close()
 
-        if row is None:
+        if row:
 
-            return {
-                "minimum_wage": 290800,
-                "guaranteed_wage": 348800,
-                "exempt_limit": 1200000,
-                "tb_rate": 18.5,
-                "social_rate": 13,
-                "income_tax_rate": 15,
-                "tax_credit_rate": 0
-            }
+            return dict(row)
 
-        return dict(row)
+        return {
+
+            "minimum_wage": 290800,
+
+            "guaranteed_wage": 348800,
+
+            "annual_exempt_limit": 1200000,
+
+            "tb_rate": 18.5,
+
+            "social_rate": 13,
+
+            "income_tax_rate": 15,
+
+            "tax_credit_rate": 0,
+
+            "tb_minimum_base_multiplier": 1.0,
+
+            "social_minimum_base_multiplier": 1.125,
+
+            "family_allowance_1_child": 66670,
+
+            "family_allowance_2_children": 133330,
+
+            "family_allowance_3_children": 220000
+        }
 
     def update_invoice_statuses(self):
 
@@ -135,8 +154,6 @@ class TaxEngine:
 
             total_paid = (
                 paid["total_paid"]
-                if paid
-                else 0
             )
 
             gross_amount = (
@@ -183,8 +200,7 @@ class TaxEngine:
             JOIN invoices i
                 ON ip.invoice_id = i.id
             WHERE i.taxpayer_id = ?
-            """
-            ,
+            """,
             (
                 self.taxpayer_id,
             )
@@ -228,30 +244,74 @@ class TaxEngine:
 
     def get_annual_revenue(self):
 
-        monthly = (
-            self.get_monthly_revenues()
-        )
-
         return sum(
-            monthly.values()
+            self.get_monthly_revenues().values()
         )
 
     def get_income_ratio(self):
 
-        expense_ratio = (
-            self.profile["expense_ratio"]
-        )
+        ratio = self.profile[
+            "expense_ratio"
+        ]
 
-        if expense_ratio == 40:
+        if ratio == 40:
             return 0.60
 
-        if expense_ratio == 80:
+        if ratio == 80:
             return 0.20
 
-        if expense_ratio == 90:
+        if ratio == 90:
             return 0.10
 
         return 0.60
+
+    def calculate_family_allowance(self):
+
+        mode = self.profile.get(
+            "family_allowance_mode",
+            "AUTO"
+        )
+
+        if mode == "MANUAL":
+
+            return (
+                self.profile.get(
+                    "family_allowance_override",
+                    0
+                ) * 12
+            )
+
+        eligible = (
+            self.profile.get(
+                "eligible_children_count",
+                0
+            )
+        )
+
+        if eligible <= 0:
+            return 0
+
+        if eligible == 1:
+
+            return (
+                self.settings[
+                    "family_allowance_1_child"
+                ] * 12
+            )
+
+        if eligible == 2:
+
+            return (
+                self.settings[
+                    "family_allowance_2_children"
+                ] * 12
+            )
+
+        return (
+            self.settings[
+                "family_allowance_3_children"
+            ] * 12
+        )
 
     def calculate(self):
 
@@ -261,12 +321,12 @@ class TaxEngine:
             self.get_annual_revenue()
         )
 
-        monthly_revenues = (
-            self.get_monthly_revenues()
-        )
-
         income_ratio = (
             self.get_income_ratio()
+        )
+
+        monthly_revenues = (
+            self.get_monthly_revenues()
         )
 
         income_base = (
@@ -275,7 +335,9 @@ class TaxEngine:
         )
 
         exempt_limit = (
-            self.settings["exempt_limit"]
+            self.settings[
+                "annual_exempt_limit"
+            ]
         )
 
         taxable_income = max(
@@ -283,33 +345,81 @@ class TaxEngine:
             income_base - exempt_limit
         )
 
+        main_activity = bool(
+            self.profile.get(
+                "main_activity",
+                1
+            )
+        )
+
         pensioner = bool(
-            self.profile["pensioner"]
+            self.profile.get(
+                "pensioner",
+                0
+            )
         )
 
-        insured_elsewhere = bool(
-            self.profile[
-                "insured_elsewhere"
-            ]
-        )
-
-        student_full_time = bool(
+        student = bool(
             self.profile.get(
                 "student_full_time",
                 0
             )
         )
 
+        employed_elsewhere = bool(
+            self.profile.get(
+                "insured_elsewhere",
+                0
+            )
+        )
+
+        minimum_tb_base = (
+            self.settings["minimum_wage"]
+            *
+            self.settings[
+                "tb_minimum_base_multiplier"
+            ]
+        )
+
+        minimum_social_base = (
+            self.settings["minimum_wage"]
+            *
+            self.settings[
+                "social_minimum_base_multiplier"
+            ]
+        )
+
+        tb_base = taxable_income
+
+        social_base = taxable_income
+
+        if (
+            main_activity
+            and not pensioner
+            and not student
+            and not employed_elsewhere
+        ):
+
+            tb_base = max(
+                taxable_income,
+                minimum_tb_base
+            )
+
+            social_base = max(
+                taxable_income,
+                minimum_social_base
+            )
+
         tb_tax = 0
 
         if (
             not pensioner
-            and not insured_elsewhere
-            and not student_full_time
+            and not student
         ):
 
             tb_tax = (
-                taxable_income *
+                tb_base
+                *
                 self.settings["tb_rate"]
                 / 100
             )
@@ -319,7 +429,8 @@ class TaxEngine:
         if not pensioner:
 
             social_tax = (
-                taxable_income *
+                social_base
+                *
                 self.settings[
                     "social_rate"
                 ]
@@ -327,7 +438,9 @@ class TaxEngine:
             )
 
         gross_income_tax = (
-            taxable_income *
+
+            taxable_income
+            *
             self.settings[
                 "income_tax_rate"
             ]
@@ -335,22 +448,17 @@ class TaxEngine:
         )
 
         tax_credit = (
-            taxable_income *
+
+            taxable_income
+            *
             self.settings[
                 "tax_credit_rate"
             ]
             / 100
         )
 
-        family_allowance = (
-            self.profile.get(
-                "family_allowance_amount",
-                0
-            ) or 0
-        )
-
         annual_family_allowance = (
-            family_allowance * 12
+            self.calculate_family_allowance()
         )
 
         income_tax = max(
@@ -361,14 +469,14 @@ class TaxEngine:
         )
 
         total_tax = (
-            tb_tax +
-            social_tax +
-            income_tax
+            tb_tax
+            + social_tax
+            + income_tax
         )
 
         net_income = (
-            annual_revenue -
-            total_tax
+            annual_revenue
+            - total_tax
         )
 
         return {
@@ -431,6 +539,18 @@ class TaxEngine:
             "taxable_income":
                 round(
                     taxable_income,
+                    0
+                ),
+
+            "tb_base":
+                round(
+                    tb_base,
+                    0
+                ),
+
+            "social_base":
+                round(
+                    social_base,
                     0
                 ),
 
