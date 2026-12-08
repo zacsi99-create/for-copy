@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QCheckBox,
+    QSpinBox,
     QDoubleSpinBox
 )
 
@@ -56,6 +57,10 @@ class TaxpayerProfileWidget(QWidget):
             "36 órás munkaviszony"
         )
 
+        self.student_full_time_check = QCheckBox(
+            "Nappali tagozatos hallgató"
+        )
+
         self.disabled_benefit_check = QCheckBox(
             "Személyi kedvezmény"
         )
@@ -69,15 +74,27 @@ class TaxpayerProfileWidget(QWidget):
         )
 
         self.personal_allowance_check = QCheckBox(
-            "Családi kedvezmény"
+            "Családi kedvezmény jogosultság"
         )
 
-        self.monthly_tax_relief_spin = QDoubleSpinBox()
-        self.monthly_tax_relief_spin.setRange(
+        self.children_count_spin = QSpinBox()
+        self.children_count_spin.setRange(0, 20)
+
+        self.eligible_children_count_spin = QSpinBox()
+        self.eligible_children_count_spin.setRange(0, 20)
+
+        self.family_allowance_amount_spin = (
+            QDoubleSpinBox()
+        )
+
+        self.family_allowance_amount_spin.setRange(
             0,
             999999999
         )
-        self.monthly_tax_relief_spin.setDecimals(0)
+
+        self.family_allowance_amount_spin.setDecimals(
+            0
+        )
 
         self.new_button = QPushButton("Új")
         self.save_button = QPushButton("Mentés")
@@ -133,6 +150,10 @@ class TaxpayerProfileWidget(QWidget):
         )
 
         form.addRow(
+            self.student_full_time_check
+        )
+
+        form.addRow(
             self.disabled_benefit_check
         )
 
@@ -149,23 +170,25 @@ class TaxpayerProfileWidget(QWidget):
         )
 
         form.addRow(
-            "Havi adókedvezmény",
-            self.monthly_tax_relief_spin
+            "Gyermekek száma",
+            self.children_count_spin
+        )
+
+        form.addRow(
+            "Kedvezményezett gyermekek",
+            self.eligible_children_count_spin
+        )
+
+        form.addRow(
+            "Havi családi kedvezmény",
+            self.family_allowance_amount_spin
         )
 
         buttons = QHBoxLayout()
 
-        buttons.addWidget(
-            self.new_button
-        )
-
-        buttons.addWidget(
-            self.save_button
-        )
-
-        buttons.addWidget(
-            self.delete_button
-        )
+        buttons.addWidget(self.new_button)
+        buttons.addWidget(self.save_button)
+        buttons.addWidget(self.delete_button)
 
         layout = QVBoxLayout()
 
@@ -241,27 +264,25 @@ class TaxpayerProfileWidget(QWidget):
 
         self.pensioner_check.setChecked(False)
         self.insured_elsewhere_check.setChecked(False)
-
+        self.student_full_time_check.setChecked(False)
         self.disabled_benefit_check.setChecked(False)
         self.young_under_25_check.setChecked(False)
         self.mother_under_30_check.setChecked(False)
         self.personal_allowance_check.setChecked(False)
 
-        self.monthly_tax_relief_spin.setValue(0)
+        self.children_count_spin.setValue(0)
+        self.eligible_children_count_spin.setValue(0)
+
+        self.family_allowance_amount_spin.setValue(0)
 
     def save_profile(self):
 
         if self.taxpayer_combo.count() == 0:
-
-            QMessageBox.warning(
-                self,
-                "Hiba",
-                "Nincs vállalkozó."
-            )
-
             return
 
-        taxpayer_id = self.taxpayer_combo.currentData()
+        taxpayer_id = (
+            self.taxpayer_combo.currentData()
+        )
 
         tax_year = int(
             self.year_combo.currentText()
@@ -282,7 +303,10 @@ class TaxpayerProfileWidget(QWidget):
             )
         ).fetchone()
 
-        if self.current_profile_id is None and existing:
+        if (
+            self.current_profile_id is None
+            and existing
+        ):
 
             QMessageBox.warning(
                 self,
@@ -292,6 +316,40 @@ class TaxpayerProfileWidget(QWidget):
 
             conn.close()
             return
+
+        values = (
+            taxpayer_id,
+            tax_year,
+            self.tax_mode_combo.currentText(),
+            int(
+                self.expense_ratio_combo.currentText()
+            ),
+            self.vat_mode_combo.currentText(),
+            int(
+                self.pensioner_check.isChecked()
+            ),
+            int(
+                self.insured_elsewhere_check.isChecked()
+            ),
+            int(
+                self.student_full_time_check.isChecked()
+            ),
+            int(
+                self.disabled_benefit_check.isChecked()
+            ),
+            int(
+                self.young_under_25_check.isChecked()
+            ),
+            int(
+                self.mother_under_30_check.isChecked()
+            ),
+            int(
+                self.personal_allowance_check.isChecked()
+            ),
+            self.children_count_spin.value(),
+            self.eligible_children_count_spin.value(),
+            self.family_allowance_amount_spin.value()
+        )
 
         if self.current_profile_id is None:
 
@@ -306,34 +364,21 @@ class TaxpayerProfileWidget(QWidget):
                     vat_mode,
                     pensioner,
                     insured_elsewhere,
+                    student_full_time,
                     disabled_benefit,
                     young_under_25,
                     mother_under_30,
                     personal_allowance,
-                    monthly_tax_relief,
-                    active
+                    children_count,
+                    eligible_children_count,
+                    family_allowance_amount
                 )
                 VALUES
                 (
-                    ?,?,?,?,?,?,?,?,?,?,?,?,1
+                    ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
                 )
                 """,
-                (
-                    taxpayer_id,
-                    tax_year,
-                    self.tax_mode_combo.currentText(),
-                    int(
-                        self.expense_ratio_combo.currentText()
-                    ),
-                    self.vat_mode_combo.currentText(),
-                    1 if self.pensioner_check.isChecked() else 0,
-                    1 if self.insured_elsewhere_check.isChecked() else 0,
-                    1 if self.disabled_benefit_check.isChecked() else 0,
-                    1 if self.young_under_25_check.isChecked() else 0,
-                    1 if self.mother_under_30_check.isChecked() else 0,
-                    1 if self.personal_allowance_check.isChecked() else 0,
-                    self.monthly_tax_relief_spin.value()
-                )
+                values
             )
 
         else:
@@ -349,29 +394,18 @@ class TaxpayerProfileWidget(QWidget):
                     vat_mode=?,
                     pensioner=?,
                     insured_elsewhere=?,
+                    student_full_time=?,
                     disabled_benefit=?,
                     young_under_25=?,
                     mother_under_30=?,
                     personal_allowance=?,
-                    monthly_tax_relief=?
+                    children_count=?,
+                    eligible_children_count=?,
+                    family_allowance_amount=?
                 WHERE id=?
                 """,
-                (
-                    taxpayer_id,
-                    tax_year,
-                    self.tax_mode_combo.currentText(),
-                    int(
-                        self.expense_ratio_combo.currentText()
-                    ),
-                    self.vat_mode_combo.currentText(),
-                    1 if self.pensioner_check.isChecked() else 0,
-                    1 if self.insured_elsewhere_check.isChecked() else 0,
-                    1 if self.disabled_benefit_check.isChecked() else 0,
-                    1 if self.young_under_25_check.isChecked() else 0,
-                    1 if self.mother_under_30_check.isChecked() else 0,
-                    1 if self.personal_allowance_check.isChecked() else 0,
-                    self.monthly_tax_relief_spin.value(),
-                    self.current_profile_id
+                values + (
+                    self.current_profile_id,
                 )
             )
 
@@ -420,7 +454,9 @@ class TaxpayerProfileWidget(QWidget):
             FROM taxpayer_profiles p
             JOIN taxpayers t
                 ON p.taxpayer_id = t.id
-            ORDER BY t.name, p.tax_year
+            ORDER BY
+                t.name,
+                p.tax_year
             """
         ).fetchall()
 
@@ -430,53 +466,31 @@ class TaxpayerProfileWidget(QWidget):
 
         for row_idx, row in enumerate(rows):
 
-            self.table.setItem(
-                row_idx,
-                0,
-                QTableWidgetItem(str(row["id"]))
-            )
+            values = [
+                str(row["id"]),
+                row["name"],
+                str(row["tax_year"]),
+                row["tax_mode"],
+                str(row["expense_ratio"]),
+                row["vat_mode"],
+                "Igen" if row["pensioner"] else "Nem"
+            ]
 
-            self.table.setItem(
-                row_idx,
-                1,
-                QTableWidgetItem(row["name"])
-            )
+            for col_idx, value in enumerate(values):
 
-            self.table.setItem(
-                row_idx,
-                2,
-                QTableWidgetItem(str(row["tax_year"]))
-            )
-
-            self.table.setItem(
-                row_idx,
-                3,
-                QTableWidgetItem(row["tax_mode"])
-            )
-
-            self.table.setItem(
-                row_idx,
-                4,
-                QTableWidgetItem(str(row["expense_ratio"]))
-            )
-
-            self.table.setItem(
-                row_idx,
-                5,
-                QTableWidgetItem(row["vat_mode"])
-            )
-
-            self.table.setItem(
-                row_idx,
-                6,
-                QTableWidgetItem(
-                    "Igen" if row["pensioner"] else "Nem"
+                self.table.setItem(
+                    row_idx,
+                    col_idx,
+                    QTableWidgetItem(value)
                 )
-            )
 
         self.table.resizeColumnsToContents()
 
-    def load_selected_profile(self, row, column):
+    def load_selected_profile(
+        self,
+        row,
+        column
+    ):
 
         profile_id = int(
             self.table.item(row, 0).text()
@@ -507,6 +521,7 @@ class TaxpayerProfileWidget(QWidget):
         )
 
         if index >= 0:
+
             self.taxpayer_combo.setCurrentIndex(
                 index
             )
@@ -535,6 +550,10 @@ class TaxpayerProfileWidget(QWidget):
             bool(profile["insured_elsewhere"])
         )
 
+        self.student_full_time_check.setChecked(
+            bool(profile["student_full_time"])
+        )
+
         self.disabled_benefit_check.setChecked(
             bool(profile["disabled_benefit"])
         )
@@ -551,6 +570,18 @@ class TaxpayerProfileWidget(QWidget):
             bool(profile["personal_allowance"])
         )
 
-        self.monthly_tax_relief_spin.setValue(
-            profile["monthly_tax_relief"] or 0
+        self.children_count_spin.setValue(
+            profile["children_count"] or 0
+        )
+
+        self.eligible_children_count_spin.setValue(
+            profile[
+                "eligible_children_count"
+            ] or 0
+        )
+
+        self.family_allowance_amount_spin.setValue(
+            profile[
+                "family_allowance_amount"
+            ] or 0
         )
