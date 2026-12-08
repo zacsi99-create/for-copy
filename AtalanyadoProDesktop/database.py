@@ -198,21 +198,26 @@ def initialize_database():
         tax_year INTEGER UNIQUE,
 
         minimum_wage REAL,
-
         guaranteed_wage REAL,
 
-        exempt_limit REAL,
+        annual_exempt_limit REAL,
 
         tb_rate REAL,
-
         social_rate REAL,
-
         income_tax_rate REAL,
 
-        tax_credit_rate REAL
+        tax_credit_rate REAL,
+
+        tb_minimum_base_multiplier REAL,
+        social_minimum_base_multiplier REAL,
+
+        family_allowance_1_child REAL,
+        family_allowance_2_children REAL,
+        family_allowance_3_children REAL,
+
+        created_at TEXT
     )
     """)
-
     conn.commit()
     conn.close()
     cur.execute("""
