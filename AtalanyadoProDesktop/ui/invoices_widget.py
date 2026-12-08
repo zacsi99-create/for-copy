@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import QDate
 
 from database import get_connection
+from ui.main_window import MainWindow
 
 
 class InvoicesWidget(QWidget):
@@ -26,7 +27,6 @@ class InvoicesWidget(QWidget):
 
         self.current_invoice_id = None
 
-        self.taxpayer_combo = QComboBox()
         self.partner_combo = QComboBox()
 
         self.invoice_number_edit = QLineEdit()
@@ -70,28 +70,25 @@ class InvoicesWidget(QWidget):
         self.new_button = QPushButton("Új")
         self.save_button = QPushButton("Mentés")
         self.delete_button = QPushButton("Törlés")
+        self.refresh_button = QPushButton(
+            "Frissítés"
+        )
 
         self.table = QTableWidget()
 
-        self.table.setColumnCount(8)
+        self.table.setColumnCount(7)
 
         self.table.setHorizontalHeaderLabels([
             "ID",
-            "Számla",
-            "Vállalkozó",
+            "Számlaszám",
             "Partner",
             "Dátum",
             "Összeg",
-            "Pénznem",
-            "Státusz"
+            "Státusz",
+            "Pénznem"
         ])
 
         form = QFormLayout()
-
-        form.addRow(
-            "Vállalkozó",
-            self.taxpayer_combo
-        )
 
         form.addRow(
             "Partner",
@@ -135,9 +132,21 @@ class InvoicesWidget(QWidget):
 
         buttons = QHBoxLayout()
 
-        buttons.addWidget(self.new_button)
-        buttons.addWidget(self.save_button)
-        buttons.addWidget(self.delete_button)
+        buttons.addWidget(
+            self.new_button
+        )
+
+        buttons.addWidget(
+            self.save_button
+        )
+
+        buttons.addWidget(
+            self.delete_button
+        )
+
+        buttons.addWidget(
+            self.refresh_button
+        )
 
         layout = QVBoxLayout()
 
@@ -159,53 +168,37 @@ class InvoicesWidget(QWidget):
             self.delete_invoice
         )
 
+        self.refresh_button.clicked.connect(
+            self.refresh_data
+        )
+
         self.table.cellClicked.connect(
             self.load_selected_invoice
         )
 
-        self.taxpayer_combo.currentIndexChanged.connect(
-            self.load_partners
+        self.refresh_data()
+
+    def get_taxpayer_id(self):
+
+        return (
+            MainWindow.get_current_taxpayer_id()
         )
 
-        self.load_taxpayers()
+    def refresh_data(self):
+
         self.load_partners()
         self.load_invoices()
-
-    def load_taxpayers(self):
-
-        self.taxpayer_combo.clear()
-
-        conn = get_connection()
-
-        rows = conn.execute(
-            """
-            SELECT
-                id,
-                name
-            FROM taxpayers
-            ORDER BY name
-            """
-        ).fetchall()
-
-        conn.close()
-
-        for row in rows:
-
-            self.taxpayer_combo.addItem(
-                row["name"],
-                row["id"]
-            )
 
     def load_partners(self):
 
         self.partner_combo.clear()
 
-        if self.taxpayer_combo.count() == 0:
-            return
-
         taxpayer_id = (
-            self.taxpayer_combo.currentData()
+            self.get_taxpayer_id()
         )
+
+        if taxpayer_id is None:
+            return
 
         conn = get_connection()
 
@@ -260,12 +253,16 @@ class InvoicesWidget(QWidget):
 
     def save_invoice(self):
 
-        if self.taxpayer_combo.count() == 0:
+        taxpayer_id = (
+            self.get_taxpayer_id()
+        )
+
+        if taxpayer_id is None:
 
             QMessageBox.warning(
                 self,
                 "Hiba",
-                "Nincs vállalkozó."
+                "Nincs aktív vállalkozó."
             )
 
             return
@@ -279,10 +276,6 @@ class InvoicesWidget(QWidget):
             )
 
             return
-
-        taxpayer_id = (
-            self.taxpayer_combo.currentData()
-        )
 
         partner_id = (
             self.partner_combo.currentData()
@@ -334,7 +327,6 @@ class InvoicesWidget(QWidget):
                 """
                 UPDATE invoices
                 SET
-                    taxpayer_id=?,
                     partner_id=?,
                     invoice_number=?,
                     invoice_date=?,
@@ -346,7 +338,6 @@ class InvoicesWidget(QWidget):
                 WHERE id=?
                 """,
                 (
-                    taxpayer_id,
                     partner_id,
                     self.invoice_number_edit.text().strip(),
                     self.invoice_date_edit.date().toString(
@@ -393,6 +384,15 @@ class InvoicesWidget(QWidget):
 
     def load_invoices(self):
 
+        taxpayer_id = (
+            self.get_taxpayer_id()
+        )
+
+        self.table.setRowCount(0)
+
+        if taxpayer_id is None:
+            return
+
         conn = get_connection()
 
         rows = conn.execute(
@@ -400,19 +400,20 @@ class InvoicesWidget(QWidget):
             SELECT
                 i.id,
                 i.invoice_number,
-                t.name AS taxpayer_name,
                 p.name AS partner_name,
                 i.invoice_date,
                 i.gross_amount,
-                i.currency,
-                i.status
+                i.status,
+                i.currency
             FROM invoices i
-            JOIN taxpayers t
-                ON i.taxpayer_id = t.id
             LEFT JOIN partners p
                 ON i.partner_id = p.id
+            WHERE i.taxpayer_id = ?
             ORDER BY i.invoice_date DESC
-            """
+            """,
+            (
+                taxpayer_id,
+            )
         ).fetchall()
 
         conn.close()
@@ -426,12 +427,11 @@ class InvoicesWidget(QWidget):
             values = [
                 str(row["id"]),
                 row["invoice_number"] or "",
-                row["taxpayer_name"] or "",
                 row["partner_name"] or "",
                 row["invoice_date"] or "",
                 f'{row["gross_amount"]:,.0f}',
-                row["currency"] or "",
-                row["status"] or ""
+                row["status"] or "",
+                row["currency"] or ""
             ]
 
             for col_idx, value in enumerate(values):
@@ -444,7 +444,11 @@ class InvoicesWidget(QWidget):
 
         self.table.resizeColumnsToContents()
 
-    def load_selected_invoice(self, row, column):
+    def load_selected_invoice(
+        self,
+        row,
+        column
+    ):
 
         invoice_id = int(
             self.table.item(row, 0).text()
@@ -469,20 +473,6 @@ class InvoicesWidget(QWidget):
             return
 
         self.current_invoice_id = invoice_id
-
-        taxpayer_index = (
-            self.taxpayer_combo.findData(
-                invoice["taxpayer_id"]
-            )
-        )
-
-        if taxpayer_index >= 0:
-
-            self.taxpayer_combo.setCurrentIndex(
-                taxpayer_index
-            )
-
-            self.load_partners()
 
         partner_index = (
             self.partner_combo.findData(
