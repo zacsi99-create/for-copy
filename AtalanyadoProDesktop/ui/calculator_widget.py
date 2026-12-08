@@ -23,7 +23,9 @@ class CalculatorWidget(QWidget):
         self.year_combo = QComboBox()
 
         for year in range(2025, 2036):
-            self.year_combo.addItem(str(year))
+            self.year_combo.addItem(
+                str(year)
+            )
 
         self.calculate_button = QPushButton(
             "Számítás"
@@ -147,6 +149,22 @@ class CalculatorWidget(QWidget):
                 ),
 
                 (
+                    "Gyermekek száma",
+                    str(
+                        result["children_count"]
+                    )
+                ),
+
+                (
+                    "Kedvezményezett gyermek",
+                    str(
+                        result[
+                            "eligible_children_count"
+                        ]
+                    )
+                ),
+
+                (
                     "Éves bevétel",
                     f'{result["annual_revenue"]:,.0f} Ft'
                 ),
@@ -167,13 +185,8 @@ class CalculatorWidget(QWidget):
                 ),
 
                 (
-                    "Nyugdíjjárulék",
-                    f'{result["pension_tax"]:,.0f} Ft'
-                ),
-
-                (
-                    "Egészségbiztosítás",
-                    f'{result["health_tax"]:,.0f} Ft'
+                    "TB járulék",
+                    f'{result["tb_tax"]:,.0f} Ft'
                 ),
 
                 (
@@ -182,13 +195,23 @@ class CalculatorWidget(QWidget):
                 ),
 
                 (
-                    "SZJA",
-                    f'{result["income_tax"]:,.0f} Ft'
+                    "Bruttó SZJA",
+                    f'{result["gross_income_tax"]:,.0f} Ft'
                 ),
 
                 (
-                    "Éves adókedvezmény",
-                    f'{result["annual_tax_relief"]:,.0f} Ft'
+                    "Adójóváírás",
+                    f'{result["tax_credit"]:,.0f} Ft'
+                ),
+
+                (
+                    "Éves családi kedvezmény",
+                    f'{result["annual_family_allowance"]:,.0f} Ft'
+                ),
+
+                (
+                    "Fizetendő SZJA",
+                    f'{result["income_tax"]:,.0f} Ft'
                 ),
 
                 (
@@ -212,13 +235,17 @@ class CalculatorWidget(QWidget):
                 self.result_table.setItem(
                     row_idx,
                     0,
-                    QTableWidgetItem(row[0])
+                    QTableWidgetItem(
+                        row[0]
+                    )
                 )
 
                 self.result_table.setItem(
                     row_idx,
                     1,
-                    QTableWidgetItem(row[1])
+                    QTableWidgetItem(
+                        row[1]
+                    )
                 )
 
             self.result_table.resizeColumnsToContents()
