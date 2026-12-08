@@ -28,13 +28,16 @@ def initialize_database():
     )
     """)
 
-        CREATE TABLE IF NOT EXISTS taxpayer_profiles (
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS taxpayer_profiles (
 
         id INTEGER PRIMARY KEY AUTOINCREMENT,
 
         taxpayer_id INTEGER NOT NULL,
 
         tax_year INTEGER NOT NULL,
+
+        tax_mode TEXT,
 
         expense_ratio INTEGER,
 
@@ -58,6 +61,10 @@ def initialize_database():
 
         eligible_children_count INTEGER DEFAULT 0,
 
+        family_allowance_mode TEXT DEFAULT 'AUTO',
+
+        family_allowance_override REAL DEFAULT 0,
+
         active INTEGER DEFAULT 1,
 
         FOREIGN KEY (taxpayer_id)
@@ -68,6 +75,8 @@ def initialize_database():
             tax_year
         )
     )
+    """)
+
     cur.execute("""
     CREATE TABLE IF NOT EXISTS partners (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
