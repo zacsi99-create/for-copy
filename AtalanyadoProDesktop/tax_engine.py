@@ -115,7 +115,13 @@ class TaxEngine:
 
             "family_allowance_2_children": 133330,
 
-            "family_allowance_3_children": 220000
+            "family_allowance_3_children": 220000,
+
+            "young_under_25_monthly_amount": 0,
+
+            "mother_under_30_monthly_amount": 0,
+
+            "personal_allowance_monthly_amount": 0
         }
 
     def update_invoice_statuses(self):
@@ -281,11 +287,9 @@ class TaxEngine:
                 ) * 12
             )
 
-        eligible = (
-            self.profile.get(
-                "eligible_children_count",
-                0
-            )
+        eligible = self.profile.get(
+            "eligible_children_count",
+            0
         )
 
         if eligible <= 0:
@@ -313,6 +317,48 @@ class TaxEngine:
             ] * 12
         )
 
+    def calculate_young_under_25_allowance(self):
+
+        if not self.profile.get(
+            "young_under_25",
+            0
+        ):
+            return 0
+
+        return (
+            self.settings[
+                "young_under_25_monthly_amount"
+            ] * 12
+        )
+
+    def calculate_mother_under_30_allowance(self):
+
+        if not self.profile.get(
+            "mother_under_30",
+            0
+        ):
+            return 0
+
+        return (
+            self.settings[
+                "mother_under_30_monthly_amount"
+            ] * 12
+        )
+
+    def calculate_personal_allowance(self):
+
+        if not self.profile.get(
+            "disabled_benefit",
+            0
+        ):
+            return 0
+
+        return (
+            self.settings[
+                "personal_allowance_monthly_amount"
+            ] * 12
+        )
+
     def calculate(self):
 
         self.update_invoice_statuses()
@@ -321,12 +367,12 @@ class TaxEngine:
             self.get_annual_revenue()
         )
 
-        income_ratio = (
-            self.get_income_ratio()
-        )
-
         monthly_revenues = (
             self.get_monthly_revenues()
+        )
+
+        income_ratio = (
+            self.get_income_ratio()
         )
 
         income_base = (
@@ -374,23 +420,32 @@ class TaxEngine:
         )
 
         minimum_tb_base = (
-            self.settings["minimum_wage"]
+
+            self.settings[
+                "minimum_wage"
+            ]
+
             *
+
             self.settings[
                 "tb_minimum_base_multiplier"
             ]
         )
 
         minimum_social_base = (
-            self.settings["minimum_wage"]
+
+            self.settings[
+                "minimum_wage"
+            ]
+
             *
+
             self.settings[
                 "social_minimum_base_multiplier"
             ]
         )
 
         tb_base = taxable_income
-
         social_base = taxable_income
 
         if (
@@ -461,11 +516,32 @@ class TaxEngine:
             self.calculate_family_allowance()
         )
 
+        annual_young_under_25_allowance = (
+            self.calculate_young_under_25_allowance()
+        )
+
+        annual_mother_under_30_allowance = (
+            self.calculate_mother_under_30_allowance()
+        )
+
+        annual_personal_allowance = (
+            self.calculate_personal_allowance()
+        )
+
         income_tax = max(
             0,
+
             gross_income_tax
+
             - tax_credit
+
             - annual_family_allowance
+
+            - annual_young_under_25_allowance
+
+            - annual_mother_under_30_allowance
+
+            - annual_personal_allowance
         )
 
         total_tax = (
@@ -581,6 +657,24 @@ class TaxEngine:
             "annual_family_allowance":
                 round(
                     annual_family_allowance,
+                    0
+                ),
+
+            "annual_young_under_25_allowance":
+                round(
+                    annual_young_under_25_allowance,
+                    0
+                ),
+
+            "annual_mother_under_30_allowance":
+                round(
+                    annual_mother_under_30_allowance,
+                    0
+                ),
+
+            "annual_personal_allowance":
+                round(
+                    annual_personal_allowance,
                     0
                 ),
 
