@@ -34,6 +34,7 @@ class TaxEngine:
         conn.close()
 
         if row is None:
+
             raise Exception(
                 "Adózó nem található."
             )
@@ -90,30 +91,84 @@ class TaxEngine:
                 "minimum_wage": 290800,
                 "guaranteed_wage": 348800,
                 "exempt_limit": 1200000,
-                "pension_rate": 10,
-                "health_rate": 7,
+                "tb_rate": 18.5,
                 "social_rate": 13,
-                "income_rate": 15
+                "income_tax_rate": 15,
+                "tax_credit_rate": 0
             }
 
         return dict(row)
 
-    def get_income_ratio(self):
+    def update_invoice_statuses(self):
 
-        expense_ratio = (
-            self.profile["expense_ratio"]
-        )
+        conn = get_connection()
 
-        if expense_ratio == 40:
-            return 0.60
+        invoices = conn.execute(
+            """
+            SELECT
+                id,
+                gross_amount
+            FROM invoices
+            WHERE taxpayer_id = ?
+            """,
+            (
+                self.taxpayer_id,
+            )
+        ).fetchall()
 
-        if expense_ratio == 80:
-            return 0.20
+        for invoice in invoices:
 
-        if expense_ratio == 90:
-            return 0.10
+            paid = conn.execute(
+                """
+                SELECT
+                    COALESCE(
+                        SUM(amount),
+                        0
+                    ) total_paid
+                FROM invoice_payments
+                WHERE invoice_id = ?
+                """,
+                (
+                    invoice["id"],
+                )
+            ).fetchone()
 
-        return 0.60
+            total_paid = (
+                paid["total_paid"]
+                if paid
+                else 0
+            )
+
+            gross_amount = (
+                invoice["gross_amount"]
+            )
+
+            if total_paid <= 0:
+
+                status = "Open"
+
+            elif total_paid < gross_amount:
+
+                status = "Partially Paid"
+
+            else:
+
+                status = "Paid"
+
+            conn.execute(
+                """
+                UPDATE invoices
+                SET status = ?
+                WHERE id = ?
+                """,
+                (
+                    status,
+                    invoice["id"]
+                )
+            )
+
+        conn.commit()
+        conn.close()
 
     def load_payments(self):
 
@@ -122,8 +177,8 @@ class TaxEngine:
         rows = conn.execute(
             """
             SELECT
-                payment_date,
-                amount
+                ip.payment_date,
+                ip.amount
             FROM invoice_payments ip
             JOIN invoices i
                 ON ip.invoice_id = i.id
@@ -181,80 +236,22 @@ class TaxEngine:
             monthly.values()
         )
 
-    def update_invoice_statuses(self):
+    def get_income_ratio(self):
 
-        conn = get_connection()
+        expense_ratio = (
+            self.profile["expense_ratio"]
+        )
 
-        invoices = conn.execute(
-            """
-            SELECT
-                id,
-                gross_amount
-            FROM invoices
-            WHERE taxpayer_id = ?
-            """
-            ,
-            (
-                self.taxpayer_id,
-            )
-        ).fetchall()
+        if expense_ratio == 40:
+            return 0.60
 
-        for invoice in invoices:
+        if expense_ratio == 80:
+            return 0.20
 
-            paid = conn.execute(
-                """
-                SELECT
-                    COALESCE(
-                        SUM(amount),
-                        0
-                    ) total_paid
-                FROM invoice_payments
-                WHERE invoice_id = ?
-                """
-                ,
-                (
-                    invoice["id"],
-                )
-            ).fetchone()
+        if expense_ratio == 90:
+            return 0.10
 
-            total_paid = (
-                paid["total_paid"]
-                if paid
-                else 0
-            )
-
-            gross_amount = (
-                invoice["gross_amount"]
-            )
-
-            if total_paid <= 0:
-
-                status = "Open"
-
-            elif total_paid < gross_amount:
-
-                status = (
-                    "Partially Paid"
-                )
-
-            else:
-
-                status = "Paid"
-
-            conn.execute(
-                """
-                UPDATE invoices
-                SET status = ?
-                WHERE id = ?
-                """,
-                (
-                    status,
-                    invoice["id"]
-                )
-            )
-
-        conn.commit()
-        conn.close()
+        return 0.60
 
     def calculate(self):
 
@@ -296,66 +293,77 @@ class TaxEngine:
             ]
         )
 
-        pension_tax = 0
-        health_tax = 0
+        student_full_time = bool(
+            self.profile.get(
+                "student_full_time",
+                0
+            )
+        )
+
+        tb_tax = 0
+
+        if (
+            not pensioner
+            and not insured_elsewhere
+            and not student_full_time
+        ):
+
+            tb_tax = (
+                taxable_income *
+                self.settings["tb_rate"]
+                / 100
+            )
+
         social_tax = 0
 
         if not pensioner:
-
-            if not insured_elsewhere:
-
-                pension_tax = (
-                    taxable_income *
-                    self.settings[
-                        "pension_rate"
-                    ] / 100
-                )
-
-                health_tax = (
-                    taxable_income *
-                    self.settings[
-                        "health_rate"
-                    ] / 100
-                )
 
             social_tax = (
                 taxable_income *
                 self.settings[
                     "social_rate"
-                ] / 100
+                ]
+                / 100
             )
 
-        income_tax = (
+        gross_income_tax = (
             taxable_income *
             self.settings[
-                "income_rate"
-            ] / 100
+                "income_tax_rate"
+            ]
+            / 100
         )
 
-        tb_tax = (
-    pension_tax +
-    health_tax
-)
-
-total_tax = (
-    tb_tax +
-    social_tax +
-    income_tax
-)
-
-        monthly_tax_relief = (
-            self.profile[
-                "monthly_tax_relief"
-            ] or 0
+        tax_credit = (
+            taxable_income *
+            self.settings[
+                "tax_credit_rate"
+            ]
+            / 100
         )
 
-        annual_tax_relief = (
-            monthly_tax_relief * 12
+        family_allowance = (
+            self.profile.get(
+                "family_allowance_amount",
+                0
+            ) or 0
         )
 
-        total_tax = max(
+        annual_family_allowance = (
+            family_allowance * 12
+        )
+
+        income_tax = max(
             0,
-            total_tax - annual_tax_relief
+            gross_income_tax
+            - tax_credit
+            - annual_family_allowance
+        )
+
+        total_tax = (
+            tb_tax +
+            social_tax +
+            income_tax
         )
 
         net_income = (
@@ -383,6 +391,18 @@ total_tax = (
                 self.profile[
                     "vat_mode"
                 ],
+
+            "children_count":
+                self.profile.get(
+                    "children_count",
+                    0
+                ),
+
+            "eligible_children_count":
+                self.profile.get(
+                    "eligible_children_count",
+                    0
+                ),
 
             "monthly_revenues":
                 monthly_revenues,
@@ -420,27 +440,33 @@ total_tax = (
                     0
                 ),
 
-            "health_tax_internal":
-                round(
-                    health_tax,
-                    0
-                ),
-
             "social_tax":
                 round(
                     social_tax,
                     0
                 ),
 
-            "income_tax":
+            "gross_income_tax":
                 round(
-                    income_tax,
+                    gross_income_tax,
                     0
                 ),
 
-            "annual_tax_relief":
+            "tax_credit":
                 round(
-                    annual_tax_relief,
+                    tax_credit,
+                    0
+                ),
+
+            "annual_family_allowance":
+                round(
+                    annual_family_allowance,
+                    0
+                ),
+
+            "income_tax":
+                round(
+                    income_tax,
                     0
                 ),
 
