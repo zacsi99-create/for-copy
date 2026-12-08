@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import QDate
 
 from database import get_connection
+from ui.main_window import MainWindow
 
 
 class PaymentsWidget(QWidget):
@@ -67,6 +68,9 @@ class PaymentsWidget(QWidget):
         self.new_button = QPushButton("Új")
         self.save_button = QPushButton("Mentés")
         self.delete_button = QPushButton("Törlés")
+        self.refresh_button = QPushButton(
+            "Frissítés"
+        )
 
         self.table = QTableWidget()
 
@@ -79,8 +83,8 @@ class PaymentsWidget(QWidget):
             "Összeg",
             "Kivonat",
             "Kivonat dátum",
-            "Vállalkozó",
-            "Partner"
+            "Partner",
+            "Státusz"
         ])
 
         form = QFormLayout()
@@ -141,6 +145,10 @@ class PaymentsWidget(QWidget):
             self.delete_button
         )
 
+        buttons.addWidget(
+            self.refresh_button
+        )
+
         layout = QVBoxLayout()
 
         layout.addLayout(form)
@@ -161,6 +169,10 @@ class PaymentsWidget(QWidget):
             self.delete_payment
         )
 
+        self.refresh_button.clicked.connect(
+            self.refresh_data
+        )
+
         self.table.cellClicked.connect(
             self.load_selected_payment
         )
@@ -169,12 +181,29 @@ class PaymentsWidget(QWidget):
             self.refresh_balance
         )
 
+        self.refresh_data()
+
+    def get_taxpayer_id(self):
+
+        return (
+            MainWindow.get_current_taxpayer_id()
+        )
+
+    def refresh_data(self):
+
         self.load_invoices()
         self.load_payments()
 
     def load_invoices(self):
 
         self.invoice_combo.clear()
+
+        taxpayer_id = (
+            self.get_taxpayer_id()
+        )
+
+        if taxpayer_id is None:
+            return
 
         conn = get_connection()
 
@@ -184,8 +213,12 @@ class PaymentsWidget(QWidget):
                 id,
                 invoice_number
             FROM invoices
+            WHERE taxpayer_id = ?
             ORDER BY invoice_number
-            """
+            """,
+            (
+                taxpayer_id,
+            )
         ).fetchall()
 
         conn.close()
@@ -227,7 +260,7 @@ class PaymentsWidget(QWidget):
                 COALESCE(
                     SUM(amount),
                     0
-                ) AS total_paid
+                ) total_paid
             FROM invoice_payments
             WHERE invoice_id = ?
             """,
@@ -283,7 +316,7 @@ class PaymentsWidget(QWidget):
             )
         ).fetchone()
 
-        payments = conn.execute(
+        paid = conn.execute(
             """
             SELECT
                 COALESCE(
@@ -304,8 +337,8 @@ class PaymentsWidget(QWidget):
         )
 
         total_paid = (
-            payments["total_paid"]
-            if payments else 0
+            paid["total_paid"]
+            if paid else 0
         )
 
         if total_paid <= 0:
@@ -411,7 +444,9 @@ class PaymentsWidget(QWidget):
                 )
             ).fetchone()
 
-            already_paid -= current["amount"]
+            already_paid -= (
+                current["amount"]
+            )
 
         new_amount = (
             self.amount_edit.value()
@@ -538,6 +573,15 @@ class PaymentsWidget(QWidget):
 
     def load_payments(self):
 
+        taxpayer_id = (
+            self.get_taxpayer_id()
+        )
+
+        self.table.setRowCount(0)
+
+        if taxpayer_id is None:
+            return
+
         conn = get_connection()
 
         rows = conn.execute(
@@ -549,17 +593,19 @@ class PaymentsWidget(QWidget):
                 p.amount,
                 p.statement_number,
                 p.statement_date,
-                t.name AS taxpayer_name,
-                pr.name AS partner_name
+                pr.name AS partner_name,
+                i.status
             FROM invoice_payments p
             JOIN invoices i
                 ON p.invoice_id = i.id
-            JOIN taxpayers t
-                ON i.taxpayer_id = t.id
             LEFT JOIN partners pr
                 ON i.partner_id = pr.id
+            WHERE i.taxpayer_id = ?
             ORDER BY p.payment_date DESC
-            """
+            """,
+            (
+                taxpayer_id,
+            )
         ).fetchall()
 
         conn.close()
@@ -577,8 +623,8 @@ class PaymentsWidget(QWidget):
                 f'{row["amount"]:,.0f}',
                 row["statement_number"] or "",
                 row["statement_date"] or "",
-                row["taxpayer_name"] or "",
-                row["partner_name"] or ""
+                row["partner_name"] or "",
+                row["status"] or ""
             ]
 
             for col_idx, value in enumerate(values):
@@ -591,7 +637,11 @@ class PaymentsWidget(QWidget):
 
         self.table.resizeColumnsToContents()
 
-    def load_selected_payment(self, row, column):
+    def load_selected_payment(
+        self,
+        row,
+        column
+    ):
 
         payment_id = int(
             self.table.item(row, 0).text()
