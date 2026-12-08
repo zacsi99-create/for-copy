@@ -198,14 +198,18 @@ def initialize_database():
         tax_year INTEGER UNIQUE,
 
         minimum_wage REAL,
+
         guaranteed_wage REAL,
 
         exempt_limit REAL,
 
-        pension_rate REAL,
-        health_rate REAL,
+        tb_rate REAL,
+
         social_rate REAL,
-        income_rate REAL
+
+        income_tax_rate REAL,
+
+        tax_credit_rate REAL
     )
     """)
 
