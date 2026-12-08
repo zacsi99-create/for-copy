@@ -226,6 +226,12 @@ def initialize_database():
 
         family_allowance_3_children REAL,
 
+        young_under_25_monthly_amount REAL,
+
+        mother_under_30_monthly_amount REAL,
+
+        personal_allowance_monthly_amount REAL,
+
         created_at TEXT
     )
     """)
