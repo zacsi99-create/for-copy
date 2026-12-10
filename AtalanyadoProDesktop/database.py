@@ -535,24 +535,19 @@ def initialize_app_settings(conn):
             """
         )
 
-
 def initialize_database():
 
     conn = get_connection()
 
     try:
-
         conn.execute("BEGIN")
 
         for sql in TABLES.values():
             conn.execute(sql)
 
         migrate_columns(conn)
-
         migrate_legacy_data(conn)
-
         create_indexes(conn)
-
         initialize_app_settings(conn)
 
         conn.execute(
@@ -569,4 +564,11 @@ def initialize_database():
             )
         )
 
-       
+        conn.commit()
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
