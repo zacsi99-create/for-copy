@@ -1,10 +1,1 @@
-Traceback (most recent call last):
-  File "D:\develop\AtalanyadoProDesktop\main.py", line 6, in <module>
-    from ui.main_window import MainWindow
-  File "D:\develop\AtalanyadoProDesktop\ui\main_window.py", line 12, in <module>
-    from ui.calculator_widget import CalculatorWidget
-  File "D:\develop\AtalanyadoProDesktop\ui\calculator_widget.py", line 13, in <module>
-    from tax_engine import TaxEngine
-  File "D:\develop\AtalanyadoProDesktop\tax_engine.py", line 427
-    def get_invoice_balance(
-IndentationError: unexpected indent
+python -c "from pathlib import Path; names=['partners_widget.py','invoices_widget.py','payments_widget.py','calculator_widget.py','import_widget.py']; root=Path('ui'); old='from ui.main_window import MainWindow'; new='from app_context import get_current_taxpayer_id'; files=[root/n for n in names]; assert all(old in p.read_text(encoding='utf-8-sig') for p in files), 'Hianyzik egy import, nincs modositas'; [(lambda p: p.write_text(p.read_text(encoding='utf-8-sig').replace(old,new).replace('MainWindow.get_current_taxpayer_id()','get_current_taxpayer_id()'),encoding='utf-8'))(p) for p in files]; print('5 widget javitva')"
