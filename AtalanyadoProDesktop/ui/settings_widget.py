@@ -1,8 +1,12 @@
+from datetime import datetime
+
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
-    QFormLayout,
     QHBoxLayout,
+    QFormLayout,
+    QGroupBox,
+    QScrollArea,
     QLabel,
     QPushButton,
     QSpinBox,
@@ -20,80 +24,312 @@ class SettingsWidget(QWidget):
         super().__init__()
 
         self.year_spin = QSpinBox()
-        self.year_spin.setRange(2025, 2035)
+        self.year_spin.setRange(2025, 2100)
+        self.year_spin.setValue(datetime.now().year)
 
         self.font_size_spin = QSpinBox()
         self.font_size_spin.setRange(8, 32)
         self.font_size_spin.setValue(12)
 
-        self.minimum_wage_spin = (
-            QDoubleSpinBox()
+        self.fields = {}
+
+        self.create_fields()
+        self.create_layout()
+        self.connect_signals()
+
+        self.load_font_size()
+        self.load_settings()
+
+    def create_number_field(
+        self,
+        name,
+        maximum=999999999999,
+        decimals=0,
+        suffix=""
+    ):
+
+        spin = QDoubleSpinBox()
+
+        spin.setRange(0, maximum)
+        spin.setDecimals(decimals)
+        spin.setGroupSeparatorShown(True)
+        spin.setSingleStep(1 if decimals else 1000)
+
+        if suffix:
+            spin.setSuffix(suffix)
+
+        self.fields[name] = spin
+
+        return spin
+
+    def create_fields(self):
+
+        self.create_number_field(
+            "minimum_wage"
         )
 
-        self.minimum_wage_spin.setRange(
-            0,
-            999999999
+        self.create_number_field(
+            "guaranteed_wage"
         )
 
-        self.minimum_wage_spin.setDecimals(0)
-
-        self.guaranteed_wage_spin = (
-            QDoubleSpinBox()
+        self.create_number_field(
+            "annual_exempt_limit"
         )
 
-        self.guaranteed_wage_spin.setRange(
-            0,
-            999999999
+        self.create_number_field(
+            "tb_rate",
+            maximum=100,
+            decimals=4,
+            suffix=" %"
         )
 
-        self.guaranteed_wage_spin.setDecimals(0)
-
-        self.exempt_limit_spin = (
-            QDoubleSpinBox()
+        self.create_number_field(
+            "social_rate",
+            maximum=100,
+            decimals=4,
+            suffix=" %"
         )
 
-        self.exempt_limit_spin.setRange(
-            0,
-            999999999
+        self.create_number_field(
+            "income_tax_rate",
+            maximum=100,
+            decimals=4,
+            suffix=" %"
         )
 
-        self.exempt_limit_spin.setDecimals(0)
-
-        self.tb_rate_spin = (
-            QDoubleSpinBox()
+        self.create_number_field(
+            "tax_credit_rate",
+            maximum=100,
+            decimals=4,
+            suffix=" %"
         )
 
-        self.tb_rate_spin.setRange(
-            0,
-            100
+        self.create_number_field(
+            "tb_minimum_base_multiplier",
+            maximum=10,
+            decimals=4
         )
 
-        self.social_rate_spin = (
-            QDoubleSpinBox()
+        self.create_number_field(
+            "social_minimum_base_multiplier",
+            maximum=10,
+            decimals=4
         )
 
-        self.social_rate_spin.setRange(
-            0,
-            100
+        self.create_number_field(
+            "family_allowance_1_child"
         )
 
-        self.income_tax_rate_spin = (
-            QDoubleSpinBox()
+        self.create_number_field(
+            "family_allowance_2_children"
         )
 
-        self.income_tax_rate_spin.setRange(
-            0,
-            100
+        self.create_number_field(
+            "family_allowance_3_children"
         )
 
-        self.tax_credit_rate_spin = (
-            QDoubleSpinBox()
+        self.create_number_field(
+            "young_under_25_monthly_amount"
         )
 
-        self.tax_credit_rate_spin.setRange(
-            0,
-            100
+        self.create_number_field(
+            "mother_under_30_monthly_amount"
         )
+
+        self.create_number_field(
+            "personal_allowance_monthly_amount"
+        )
+
+    def create_layout(self):
+
+        main_layout = QVBoxLayout(self)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+
+        general_group = QGroupBox(
+            "Általános beállítások"
+        )
+
+        general_form = QFormLayout()
+
+        general_form.addRow(
+            "Betűméret (pt)",
+            self.font_size_spin
+        )
+
+        general_group.setLayout(general_form)
+
+        content_layout.addWidget(general_group)
+
+        year_group = QGroupBox(
+            "Adóév"
+        )
+
+        year_form = QFormLayout()
+
+        year_form.addRow(
+            "Adóév",
+            self.year_spin
+        )
+
+        year_group.setLayout(year_form)
+
+        content_layout.addWidget(year_group)
+
+        wage_group = QGroupBox(
+            "Bér- és adómentességi paraméterek"
+        )
+
+        wage_form = QFormLayout()
+
+        wage_form.addRow(
+            "Minimálbér (Ft/hó)",
+            self.fields["minimum_wage"]
+        )
+
+        wage_form.addRow(
+            "Garantált bérminimum (Ft/hó)",
+            self.fields["guaranteed_wage"]
+        )
+
+        wage_form.addRow(
+            "Éves adómentes jövedelem (Ft)",
+            self.fields["annual_exempt_limit"]
+        )
+
+        wage_group.setLayout(wage_form)
+
+        content_layout.addWidget(wage_group)
+
+        rates_group = QGroupBox(
+            "Adó- és járulékkulcsok"
+        )
+
+        rates_form = QFormLayout()
+
+        rates_form.addRow(
+            "TB járulék",
+            self.fields["tb_rate"]
+        )
+
+        rates_form.addRow(
+            "Szocho",
+            self.fields["social_rate"]
+        )
+
+        rates_form.addRow(
+            "SZJA",
+            self.fields["income_tax_rate"]
+        )
+
+        rates_form.addRow(
+            "Adójóváírás",
+            self.fields["tax_credit_rate"]
+        )
+
+        rates_group.setLayout(rates_form)
+
+        content_layout.addWidget(rates_group)
+
+        minimum_group = QGroupBox(
+            "Minimum járulékalapok"
+        )
+
+        minimum_form = QFormLayout()
+
+        minimum_form.addRow(
+            "TB minimumalap szorzó",
+            self.fields[
+                "tb_minimum_base_multiplier"
+            ]
+        )
+
+        minimum_form.addRow(
+            "Szocho minimumalap szorzó",
+            self.fields[
+                "social_minimum_base_multiplier"
+            ]
+        )
+
+        minimum_group.setLayout(minimum_form)
+
+        content_layout.addWidget(minimum_group)
+
+        family_group = QGroupBox(
+            "Családi kedvezmény"
+        )
+
+        family_form = QFormLayout()
+
+        family_form.addRow(
+            "1 gyermek (Ft/hó)",
+            self.fields[
+                "family_allowance_1_child"
+            ]
+        )
+
+        family_form.addRow(
+            "2 gyermek (Ft/hó)",
+            self.fields[
+                "family_allowance_2_children"
+            ]
+        )
+
+        family_form.addRow(
+            "3 vagy több gyermek (Ft/hó)",
+            self.fields[
+                "family_allowance_3_children"
+            ]
+        )
+
+        family_group.setLayout(family_form)
+
+        content_layout.addWidget(family_group)
+
+        relief_group = QGroupBox(
+            "Egyéb SZJA-kedvezmények"
+        )
+
+        relief_form = QFormLayout()
+
+        relief_form.addRow(
+            "25 év alatti kedvezmény (Ft/hó)",
+            self.fields[
+                "young_under_25_monthly_amount"
+            ]
+        )
+
+        relief_form.addRow(
+            "30 év alatti anya (Ft/hó)",
+            self.fields[
+                "mother_under_30_monthly_amount"
+            ]
+        )
+
+        relief_form.addRow(
+            "Személyi kedvezmény (Ft/hó)",
+            self.fields[
+                "personal_allowance_monthly_amount"
+            ]
+        )
+
+        relief_group.setLayout(relief_form)
+
+        content_layout.addWidget(relief_group)
+
+        self.status_label = QLabel(
+            "Válassz adóévet."
+        )
+
+        content_layout.addWidget(
+            self.status_label
+        )
+
+        buttons = QHBoxLayout()
 
         self.load_button = QPushButton(
             "Betöltés"
@@ -103,74 +339,31 @@ class SettingsWidget(QWidget):
             "Mentés"
         )
 
-        form = QFormLayout()
-
-        form.addRow(
-            "Adóév",
-            self.year_spin
+        self.default_button = QPushButton(
+            "Mezők ürítése"
         )
-
-        form.addRow(
-            "Betűméret (pt)",
-            self.font_size_spin
-        )
-
-        form.addRow(
-            "Minimálbér",
-            self.minimum_wage_spin
-        )
-
-        form.addRow(
-            "Garantált bérminimum",
-            self.guaranteed_wage_spin
-        )
-
-        form.addRow(
-            "Adómentes keret",
-            self.exempt_limit_spin
-        )
-
-        form.addRow(
-            "TB járulék %",
-            self.tb_rate_spin
-        )
-
-        form.addRow(
-            "Szocho %",
-            self.social_rate_spin
-        )
-
-        form.addRow(
-            "SZJA %",
-            self.income_tax_rate_spin
-        )
-
-        form.addRow(
-            "Adójóváírás %",
-            self.tax_credit_rate_spin
-        )
-
-        buttons = QHBoxLayout()
 
         buttons.addWidget(
             self.load_button
         )
 
         buttons.addWidget(
+            self.default_button
+        )
+
+        buttons.addWidget(
             self.save_button
         )
 
-        layout = QVBoxLayout()
+        content_layout.addLayout(buttons)
 
-        layout.addWidget(
-            QLabel("Rendszerbeállítások")
-        )
+        content_layout.addStretch()
 
-        layout.addLayout(form)
+        scroll.setWidget(content)
 
-        layout.addLayout(buttons)
+        main_layout.addWidget(scroll)
 
-        self.setLayout(layout)
+    def connect_signals(self):
 
         self.load_button.clicked.connect(
             self.load_settings
@@ -180,58 +373,49 @@ class SettingsWidget(QWidget):
             self.save_settings
         )
 
+        self.default_button.clicked.connect(
+            self.clear_fields
+        )
+
         self.year_spin.valueChanged.connect(
             self.load_settings
         )
 
-        self.load_defaults()
-        self.load_font_size()
-        self.load_settings()
-
-    def load_defaults(self):
-
-        self.minimum_wage_spin.setValue(
-            290800
+        self.font_size_spin.valueChanged.connect(
+            self.apply_font_size
         )
 
-        self.guaranteed_wage_spin.setValue(
-            348800
-        )
+    def clear_fields(self):
 
-        self.exempt_limit_spin.setValue(
-            1200000
-        )
+        for spin in self.fields.values():
+            spin.setValue(0)
 
-        self.tb_rate_spin.setValue(
-            18.5
-        )
-
-        self.social_rate_spin.setValue(
-            13
-        )
-
-        self.income_tax_rate_spin.setValue(
-            15
-        )
-
-        self.tax_credit_rate_spin.setValue(
-            0
+        self.status_label.setText(
+            "A mezők kiürítve. Mentés még nem történt."
         )
 
     def load_font_size(self):
 
         conn = get_connection()
 
-        row = conn.execute(
-            """
-            SELECT ui_font_size
-            FROM app_settings
-            ORDER BY id DESC
-            LIMIT 1
-            """
-        ).fetchone()
+        try:
 
-        conn.close()
+            row = conn.execute(
+                """
+                SELECT ui_font_size
+                FROM app_settings
+                ORDER BY id DESC
+                LIMIT 1
+                """
+            ).fetchone()
+
+        except Exception:
+
+            row = None
+
+        finally:
+
+            conn.close()
 
         if row:
 
@@ -239,14 +423,73 @@ class SettingsWidget(QWidget):
                 row["ui_font_size"]
             )
 
-            QApplication.instance().setStyleSheet(
-                f"""
-                * {{
-                    font-size:
-                    {row["ui_font_size"]}pt;
-                }}
+        self.apply_font_size()
+
+    def apply_font_size(self):
+
+        app = QApplication.instance()
+
+        if app is None:
+            return
+
+        font = app.font()
+
+        font.setPointSize(
+            self.font_size_spin.value()
+        )
+
+        app.setFont(font)
+
+        for widget in app.allWidgets():
+
+            widget_font = widget.font()
+
+            widget_font.setPointSize(
+                self.font_size_spin.value()
+            )
+
+            widget.setFont(widget_font)
+
+    def save_font_size(self):
+
+        conn = get_connection()
+
+        try:
+
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS app_settings (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ui_font_size INTEGER DEFAULT 12
+                )
                 """
             )
+
+            conn.execute(
+                """
+                DELETE FROM app_settings
+                """
+            )
+
+            conn.execute(
+                """
+                INSERT INTO app_settings (
+                    ui_font_size
+                )
+                VALUES (?)
+                """,
+                (
+                    self.font_size_spin.value(),
+                )
+            )
+
+            conn.commit()
+
+        finally:
+
+            conn.close()
+
+        self.apply_font_size()
 
     def load_settings(self):
 
@@ -254,176 +497,152 @@ class SettingsWidget(QWidget):
 
         conn = get_connection()
 
-        row = conn.execute(
-            """
-            SELECT *
-            FROM tax_settings
-            WHERE tax_year = ?
-            """,
-            (
-                year,
-            )
-        ).fetchone()
+        try:
 
-        conn.close()
+            row = conn.execute(
+                """
+                SELECT *
+                FROM tax_settings
+                WHERE tax_year = ?
+                """,
+                (year,)
+            ).fetchone()
+
+        finally:
+
+            conn.close()
+
+        self.clear_fields()
 
         if row is None:
 
-            self.load_defaults()
+            self.status_label.setText(
+                f"{year}: nincs mentett adóparaméter."
+            )
+
             return
 
-        self.minimum_wage_spin.setValue(
-            row["minimum_wage"] or 0
-        )
+        available_columns = row.keys()
 
-        self.guaranteed_wage_spin.setValue(
-            row["guaranteed_wage"] or 0
-        )
+        for name, spin in self.fields.items():
 
-        self.exempt_limit_spin.setValue(
-            row["exempt_limit"] or 0
-        )
+            if name in available_columns:
 
-        self.tb_rate_spin.setValue(
-            row["tb_rate"] or 0
-        )
+                value = row[name]
 
-        self.social_rate_spin.setValue(
-            row["social_rate"] or 0
-        )
+                spin.setValue(
+                    value if value is not None else 0
+                )
 
-        self.income_tax_rate_spin.setValue(
-            row["income_tax_rate"] or 0
-        )
-
-        self.tax_credit_rate_spin.setValue(
-            row["tax_credit_rate"] or 0
-        )
-
-    def save_font_size(self):
-
-        conn = get_connection()
-
-        conn.execute(
-            """
-            DELETE FROM app_settings
-            """
-        )
-
-        conn.execute(
-            """
-            INSERT INTO app_settings
-            (
-                ui_font_size
-            )
-            VALUES
-            (
-                ?
-            )
-            """,
-            (
-                self.font_size_spin.value(),
-            )
-        )
-
-        conn.commit()
-        conn.close()
-
-        QApplication.instance().setStyleSheet(
-            f"""
-            * {{
-                font-size:
-                {self.font_size_spin.value()}pt;
-            }}
-            """
+        self.status_label.setText(
+            f"{year}: adóparaméterek betöltve."
         )
 
     def save_settings(self):
 
         year = self.year_spin.value()
 
-        conn = get_connection()
-
-        existing = conn.execute(
-            """
-            SELECT id
-            FROM tax_settings
-            WHERE tax_year = ?
-            """,
-            (
-                year,
-            )
-        ).fetchone()
-
-        values = (
-
-            self.minimum_wage_spin.value(),
-
-            self.guaranteed_wage_spin.value(),
-
-            self.exempt_limit_spin.value(),
-
-            self.tb_rate_spin.value(),
-
-            self.social_rate_spin.value(),
-
-            self.income_tax_rate_spin.value(),
-
-            self.tax_credit_rate_spin.value()
+        field_names = list(
+            self.fields.keys()
         )
 
-        if existing:
+        values = [
+            self.fields[name].value()
+            for name in field_names
+        ]
 
-            conn.execute(
-                """
-                UPDATE tax_settings
-                SET
-                    minimum_wage=?,
-                    guaranteed_wage=?,
-                    exempt_limit=?,
-                    tb_rate=?,
-                    social_rate=?,
-                    income_tax_rate=?,
-                    tax_credit_rate=?
-                WHERE tax_year=?
-                """,
-                values + (
-                    year,
+        conn = get_connection()
+
+        try:
+
+            existing_columns = {
+                row["name"]
+                for row in conn.execute(
+                    "PRAGMA table_info(tax_settings)"
+                ).fetchall()
+            }
+
+            missing_columns = [
+                name
+                for name in field_names
+                if name not in existing_columns
+            ]
+
+            if missing_columns:
+
+                raise ValueError(
+                    "Hiányzó adatbázismezők: "
+                    + ", ".join(missing_columns)
+                    + ". A database.py sémáját "
+                    "frissíteni kell."
                 )
+
+            columns = ", ".join(
+                ["tax_year"] + field_names
             )
 
-        else:
-
-            conn.execute(
-                """
-                INSERT INTO tax_settings
-                (
-                    tax_year,
-                    minimum_wage,
-                    guaranteed_wage,
-                    exempt_limit,
-                    tb_rate,
-                    social_rate,
-                    income_tax_rate,
-                    tax_credit_rate
-                )
-                VALUES
-                (
-                    ?,?,?,?,?,?,?,?
-                )
-                """,
-                (
-                    year,
-                ) + values
+            placeholders = ", ".join(
+                ["?"] * (len(field_names) + 1)
             )
 
-        conn.commit()
-        conn.close()
+            updates = ", ".join(
+                f"{name}=excluded.{name}"
+                for name in field_names
+            )
 
-        self.save_font_size()
+            sql = f"""
+                INSERT INTO tax_settings (
+                    {columns}
+                )
+                VALUES (
+                    {placeholders}
+                )
+                ON CONFLICT(tax_year)
+                DO UPDATE SET
+                    {updates}
+            """
+
+            conn.execute(
+                sql,
+                [year] + values
+            )
+
+            conn.commit()
+
+        except Exception as ex:
+
+            conn.rollback()
+
+            QMessageBox.critical(
+                self,
+                "Mentési hiba",
+                str(ex)
+            )
+
+            return
+
+        finally:
+
+            conn.close()
+
+        try:
+
+            self.save_font_size()
+
+        except Exception as ex:
+
+            QMessageBox.warning(
+                self,
+                "Betűméret mentési hiba",
+                str(ex)
+            )
+
+        self.status_label.setText(
+            f"{year}: adóparaméterek mentve."
+        )
 
         QMessageBox.information(
             self,
             "Mentés",
-            "Beállítások mentve."
+            f"A {year}. évi adóparaméterek mentve."
         )
