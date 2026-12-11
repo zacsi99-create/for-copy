@@ -6,6 +6,11 @@ from xml.etree import ElementTree as ET
 
 import requests
 
+from nav_xml_validator import (
+    NAVXMLValidator,
+    NAVXMLValidationError
+)
+
 
 class NAVOnlineInvoiceService:
 
@@ -43,11 +48,13 @@ class NAVOnlineInvoiceService:
         self.software_id = software_id
 
         self.base_url = (
-            self.TEST_URL if test_mode
+            self.TEST_URL
+            if test_mode
             else self.BASE_URL
         )
 
         self.session = requests.Session()
+        self.validator = NAVXMLValidator()
 
     def _request_id(self):
 
@@ -57,9 +64,7 @@ class NAVOnlineInvoiceService:
 
         return datetime.now(
             timezone.utc
-        ).strftime(
-            "%Y-%m-%dT%H:%M:%S.000Z"
-        )
+        ).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
     def _password_hash(self):
 
@@ -118,8 +123,7 @@ class NAVOnlineInvoiceService:
         timestamp = self._timestamp()
 
         root = ET.Element(
-            f"{{{self.API_NS}}}"
-            f"{operation}Request"
+            f"{{{self.API_NS}}}{operation}Request"
         )
 
         header = ET.SubElement(
@@ -211,13 +215,34 @@ class NAVOnlineInvoiceService:
 
         return root
 
-    def _post(self, operation, root):
+    def _serialize(self, root):
 
-        xml_data = ET.tostring(
+        return ET.tostring(
             root,
             encoding="utf-8",
             xml_declaration=True
         )
+
+    def _validate_request(self, xml_data):
+
+        try:
+            self.validator.validate_api(
+                xml_data
+            )
+
+        except NAVXMLValidationError as ex:
+            raise RuntimeError(
+                "A NAV-kérés XML-sémahibás. "
+                "A kérés nem lett elküldve.\n"
+                + str(ex)
+            ) from ex
+
+    def _post(self, operation, root):
+
+        xml_data = self._serialize(root)
+
+        # Kötelező XSD-validálás küldés előtt.
+        self._validate_request(xml_data)
 
         try:
             response = self.session.post(
@@ -257,14 +282,10 @@ class NAVOnlineInvoiceService:
 
         for element in root.iter():
 
-            local_name = element.tag.split(
-                "}"
-            )[-1]
+            local_name = element.tag.split("}")[-1]
 
             if local_name == name:
-                return (
-                    element.text or ""
-                ).strip()
+                return (element.text or "").strip()
 
         return ""
 
@@ -299,6 +320,17 @@ class NAVOnlineInvoiceService:
         date_to,
         page=1
     ):
+
+        if date_from > date_to:
+            raise ValueError(
+                "Az import kezdődátuma nem lehet "
+                "későbbi a záródátumnál."
+            )
+
+        if page < 1:
+            raise ValueError(
+                "Az oldalszám legalább 1."
+            )
 
         root = self._build_request(
             "QueryInvoiceDigest"
@@ -373,9 +405,9 @@ class NAVOnlineInvoiceService:
     ):
 
         raise NotImplementedError(
-            "A teljes számlaimport még nincs "
-            "engedélyezve. Előbb a NAV "
-            "queryInvoiceData feldolgozását "
+            "A teljes NAV-számlaimport még "
+            "nincs engedélyezve. "
+            "A queryInvoiceData feldolgozását "
             "és a módosító számlák kezelését "
-            "kell véglegesíteni."
+            "előbb véglegesíteni kell."
         )
