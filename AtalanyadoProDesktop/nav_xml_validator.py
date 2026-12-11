@@ -1,9 +1,59 @@
 from pathlib import Path
+
 from lxml import etree
 
 
 class NAVXMLValidationError(Exception):
     pass
+
+
+class NAVSchemaResolver(etree.Resolver):
+
+    NAMESPACE_FILES = {
+        "http://schemas.nav.gov.hu/NTCA/1.0/common":
+            "common.xsd",
+
+        "http://schemas.nav.gov.hu/OSA/3.0/base":
+            "invoiceBase.xsd",
+
+        "http://schemas.nav.gov.hu/OSA/3.0/data":
+            "invoiceData.xsd",
+
+        "http://schemas.nav.gov.hu/OSA/3.0/api":
+            "invoiceApi.xsd"
+    }
+
+    def __init__(self, schema_dir):
+        super().__init__()
+        self.schema_dir = Path(schema_dir)
+
+    def resolve(self, url, pubid, context):
+
+        filename = Path(url).name
+
+        if url in self.NAMESPACE_FILES:
+            filename = self.NAMESPACE_FILES[url]
+
+        allowed = set(
+            self.NAMESPACE_FILES.values()
+        )
+
+        if filename not in allowed:
+            raise NAVXMLValidationError(
+                f"Ismeretlen XSD-hivatkozás: {url}"
+            )
+
+        path = self.schema_dir / filename
+
+        if not path.is_file():
+            raise NAVXMLValidationError(
+                f"Hiányzó XSD: {filename}"
+            )
+
+        return self.resolve_filename(
+            str(path),
+            context
+        )
 
 
 class NAVXMLValidator:
@@ -16,14 +66,9 @@ class NAVXMLValidator:
         "base": "invoiceBase.xsd"
     }
 
-    NAMESPACES = {
-        "http://schemas.nav.gov.hu/NTCA/1.0/common":
-            "common.xsd",
-        "http://schemas.nav.gov.hu/OSA/3.0/base":
-            "invoiceBase.xsd",
-        "http://schemas.nav.gov.hu/OSA/3.0/data":
-            "invoiceData.xsd"
-    }
+    NAMESPACE_FILES = (
+        NAVSchemaResolver.NAMESPACE_FILES
+    )
 
     def __init__(self, schema_dir=None):
 
@@ -34,48 +79,48 @@ class NAVXMLValidator:
             )
 
         self.schema_dir = Path(schema_dir).resolve()
-        self._cache = {}
+        self.cache = {}
 
-    def _schema_path(self, name):
+    def _create_parser(self):
 
-        path = self.schema_dir / name
+        parser = etree.XMLParser(
+            resolve_entities=False,
+            no_network=True,
+            load_dtd=False,
+            huge_tree=False
+        )
+
+        parser.resolvers.add(
+            NAVSchemaResolver(self.schema_dir)
+        )
+
+        return parser
+
+    def _load_schema(self, schema_type):
+
+        if schema_type in self.cache:
+            return self.cache[schema_type]
+
+        if schema_type not in self.SCHEMAS:
+            raise NAVXMLValidationError(
+                f"Ismeretlen séma: {schema_type}"
+            )
+
+        filename = self.SCHEMAS[schema_type]
+        path = self.schema_dir / filename
 
         if not path.is_file():
             raise NAVXMLValidationError(
                 f"Hiányzó NAV XSD: {path}"
             )
 
-        return path
-
-    def _load_schema(self, schema_type):
-
-        if schema_type in self._cache:
-            return self._cache[schema_type]
-
-        if schema_type not in self.SCHEMAS:
-            raise NAVXMLValidationError(
-                f"Ismeretlen sématípus: {schema_type}"
-            )
-
-        schema_file = self._schema_path(
-            self.SCHEMAS[schema_type]
-        )
-
-        parser = etree.XMLParser(
-            resolve_entities=False,
-            no_network=True,
-            load_dtd=False
-        )
+        parser = self._create_parser()
 
         try:
             document = etree.parse(
-                str(schema_file),
+                str(path),
                 parser
             )
-
-            # A NAV XSD-k namespace-alapú importokat
-            # tartalmazhatnak schemaLocation nélkül.
-            # Ezeket csak a memóriában egészítjük ki.
 
             imports = document.xpath(
                 "//xs:import",
@@ -88,67 +133,62 @@ class NAVXMLValidator:
 
                 namespace = item.get("namespace")
 
-                if namespace not in self.NAMESPACES:
+                if namespace not in self.NAMESPACE_FILES:
                     continue
 
-                if item.get("schemaLocation"):
-                    continue
-
-                imported_name = self.NAMESPACES[
+                filename = self.NAMESPACE_FILES[
                     namespace
                 ]
 
-                self._schema_path(imported_name)
-
-                item.set(
-                    "schemaLocation",
-                    imported_name
-                )
+                if not item.get("schemaLocation"):
+                    item.set(
+                        "schemaLocation",
+                        filename
+                    )
 
             schema = etree.XMLSchema(document)
 
-            self._cache[schema_type] = schema
+        except (
+            etree.XMLSyntaxError,
+            etree.XMLSchemaParseError,
+            OSError
+        ) as ex:
 
-            return schema
-
-        except (etree.XMLSyntaxError, etree.XMLSchemaParseError) as ex:
             raise NAVXMLValidationError(
-                f"NAV XSD betöltési hiba: {ex}"
+                f"XSD betöltési hiba: {ex}"
             ) from ex
+
+        self.cache[schema_type] = schema
+
+        return schema
 
     def validate(self, xml_content, schema_type="api"):
 
         schema = self._load_schema(schema_type)
 
-        parser = etree.XMLParser(
-            resolve_entities=False,
-            no_network=True,
-            load_dtd=False,
-            huge_tree=False
-        )
+        parser = self._create_parser()
 
         try:
             if isinstance(xml_content, str):
                 xml_content = xml_content.encode("utf-8")
 
-            document = etree.fromstring(
+            root = etree.fromstring(
                 xml_content,
                 parser
             )
 
         except etree.XMLSyntaxError as ex:
+
             raise NAVXMLValidationError(
-                f"Érvénytelen XML: {ex}"
+                f"Hibás XML: {ex}"
             ) from ex
 
-        if not schema.validate(document):
+        if not schema.validate(root):
 
-            errors = []
-
-            for error in schema.error_log:
-                errors.append(
-                    f"{error.line}. sor: {error.message}"
-                )
+            errors = [
+                f"{error.line}. sor: {error.message}"
+                for error in schema.error_log
+            ]
 
             raise NAVXMLValidationError(
                 "NAV XML-sémahiba:\n"
@@ -158,7 +198,44 @@ class NAVXMLValidator:
         return True
 
     def validate_api(self, xml_content):
-        return self.validate(xml_content, "api")
+
+        return self.validate(
+            xml_content,
+            "api"
+        )
 
     def validate_invoice_data(self, xml_content):
-        return self.validate(xml_content, "data")
+
+        return self.validate(
+            xml_content,
+            "data"
+        )
+
+    def check_schemas(self):
+
+        result = {}
+
+        for schema_type in self.SCHEMAS:
+
+            self._load_schema(schema_type)
+
+            result[schema_type] = "OK"
+
+        return result
+
+
+if __name__ == "__main__":
+
+    validator = NAVXMLValidator()
+
+    try:
+        result = validator.check_schemas()
+
+        for name, status in result.items():
+            print(f"{name}: {status}")
+
+        print("NAV XSD-k betöltve.")
+
+    except NAVXMLValidationError as ex:
+        print(f"HIBA: {ex}")
+        raise SystemExit(1)
