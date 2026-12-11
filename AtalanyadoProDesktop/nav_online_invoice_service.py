@@ -1,15 +1,24 @@
-from datetime import datetime
 import hashlib
-import uuid
+import re
+import secrets
+from datetime import datetime, timezone
+from xml.etree import ElementTree as ET
 
 import requests
-from lxml import etree
 
 
 class NAVOnlineInvoiceService:
 
+    API_NS = "http://schemas.nav.gov.hu/OSA/3.0/api"
+    COMMON_NS = "http://schemas.nav.gov.hu/NTCA/1.0/common"
+
     BASE_URL = (
         "https://api.onlineszamla.nav.gov.hu"
+        "/invoiceService/v3"
+    )
+
+    TEST_URL = (
+        "https://api-test.onlineszamla.nav.gov.hu"
         "/invoiceService/v3"
     )
 
@@ -21,7 +30,8 @@ class NAVOnlineInvoiceService:
         tax_number,
         signature_key,
         exchange_key,
-        software_id
+        software_id,
+        test_mode=False
     ):
 
         self.technical_user = technical_user
@@ -32,13 +42,22 @@ class NAVOnlineInvoiceService:
         self.exchange_key = exchange_key
         self.software_id = software_id
 
+        self.base_url = (
+            self.TEST_URL if test_mode
+            else self.BASE_URL
+        )
+
+        self.session = requests.Session()
+
     def _request_id(self):
 
-        return str(uuid.uuid4())
+        return "RID" + secrets.token_hex(12).upper()
 
     def _timestamp(self):
 
-        return datetime.utcnow().strftime(
+        return datetime.now(
+            timezone.utc
+        ).strftime(
             "%Y-%m-%dT%H:%M:%S.000Z"
         )
 
@@ -54,363 +73,298 @@ class NAVOnlineInvoiceService:
         timestamp
     ):
 
-        ts = (
+        timestamp_part = re.sub(
+            r"[^0-9]",
+            "",
             timestamp
-            .replace("-", "")
-            .replace(":", "")
-            .replace("T", "")
-            .replace(".000Z", "")
+        )[:14]
+
+        raw = (
+            request_id
+            + timestamp_part
+            + self.signature_key
         )
 
         return hashlib.sha3_512(
-            (
-                request_id +
-                ts +
-                self.signature_key
-            ).encode("utf-8")
+            raw.encode("utf-8")
         ).hexdigest().upper()
 
-    def _post(
+    def _add_text(
         self,
-        endpoint,
-        xml
+        parent,
+        namespace,
+        name,
+        value
     ):
 
-        response = requests.post(
-            f"{self.BASE_URL}/{endpoint}",
-            data=xml.encode("utf-8"),
-            headers={
-                "Content-Type": "application/xml"
-            },
-            timeout=60
+        element = ET.SubElement(
+            parent,
+            f"{{{namespace}}}{name}"
         )
 
-        response.raise_for_status()
+        element.text = str(value)
 
-        return response.text
+        return element
 
-    def build_query_invoice_digest_request(
-        self,
-        date_from,
-        date_to
-    ):
+    def _build_request(self, operation):
+
+        ET.register_namespace("", self.API_NS)
+        ET.register_namespace(
+            "common",
+            self.COMMON_NS
+        )
 
         request_id = self._request_id()
-
         timestamp = self._timestamp()
 
-        signature = (
+        root = ET.Element(
+            f"{{{self.API_NS}}}"
+            f"{operation}Request"
+        )
+
+        header = ET.SubElement(
+            root,
+            f"{{{self.COMMON_NS}}}header"
+        )
+
+        for name, value in [
+            ("requestId", request_id),
+            ("timestamp", timestamp),
+            ("requestVersion", "3.0"),
+            ("headerVersion", "1.0")
+        ]:
+            self._add_text(
+                header,
+                self.COMMON_NS,
+                name,
+                value
+            )
+
+        user = ET.SubElement(
+            root,
+            f"{{{self.COMMON_NS}}}user"
+        )
+
+        self._add_text(
+            user,
+            self.COMMON_NS,
+            "login",
+            self.login_name
+        )
+
+        password_hash = self._add_text(
+            user,
+            self.COMMON_NS,
+            "passwordHash",
+            self._password_hash()
+        )
+
+        password_hash.set(
+            "cryptoType",
+            "SHA-512"
+        )
+
+        self._add_text(
+            user,
+            self.COMMON_NS,
+            "taxNumber",
+            self.tax_number[:8]
+        )
+
+        signature = self._add_text(
+            user,
+            self.COMMON_NS,
+            "requestSignature",
             self._request_signature(
                 request_id,
                 timestamp
             )
         )
 
-        return f"""
-<QueryInvoiceDigestRequest xmlns="http://schemas.nav.gov.hu/OSA/3.0/api">
+        signature.set(
+            "cryptoType",
+            "SHA3-512"
+        )
 
-<header>
-    <requestId>{request_id}</requestId>
-    <timestamp>{timestamp}</timestamp>
-    <requestVersion>3.0</requestVersion>
-    <headerVersion>1.0</headerVersion>
-</header>
+        software = ET.SubElement(
+            root,
+            f"{{{self.API_NS}}}software"
+        )
 
-<user>
-    <login>{self.login_name}</login>
+        software_fields = {
+            "softwareId": self.software_id,
+            "softwareName": "AtalanyadoPro",
+            "softwareOperation": "LOCAL_SOFTWARE",
+            "softwareMainVersion": "0.1",
+            "softwareDevName": "AtalanyadoPro",
+            "softwareDevContact": "development@localhost",
+            "softwareDevCountryCode": "HU"
+        }
 
-    <passwordHash cryptoType="SHA-512">
-        {self._password_hash()}
-    </passwordHash>
+        for name, value in software_fields.items():
+            self._add_text(
+                software,
+                self.API_NS,
+                name,
+                value
+            )
 
-    <taxNumber>
-        {self.tax_number}
-    </taxNumber>
+        return root
 
-    <requestSignature>
-        {signature}
-    </requestSignature>
-</user>
+    def _post(self, operation, root):
 
-<software>
+        xml_data = ET.tostring(
+            root,
+            encoding="utf-8",
+            xml_declaration=True
+        )
 
-    <softwareId>
-        {self.software_id}
-    </softwareId>
+        try:
+            response = self.session.post(
+                f"{self.base_url}/{operation}",
+                data=xml_data,
+                headers={
+                    "Content-Type":
+                    "application/xml; charset=utf-8",
+                    "Accept": "application/xml"
+                },
+                timeout=(10, 60)
+            )
 
-    <softwareName>
-        AtalanyadoPro
-    </softwareName>
+            response.raise_for_status()
 
-    <softwareOperation>
-        LOCAL_SOFTWARE
-    </softwareOperation>
+        except requests.RequestException as ex:
+            raise RuntimeError(
+                "NAV hálózati vagy HTTP-hiba: "
+                f"{type(ex).__name__}"
+            ) from ex
 
-    <softwareMainVersion>
-        1.0
-    </softwareMainVersion>
+        try:
+            root = ET.fromstring(
+                response.content
+            )
 
-    <softwareDevName>
-        AtalanyadoPro
-    </softwareDevName>
+        except ET.ParseError as ex:
+            raise RuntimeError(
+                "A NAV válasza nem feldolgozható XML."
+            ) from ex
 
-    <softwareDevContact>
-        support@atalanyadopro.local
-    </softwareDevContact>
+        self._check_response(root)
 
-    <softwareDevCountryCode>
-        HU
-    </softwareDevCountryCode>
+        return root
 
-    <softwareDevTaxNumber>
-        00000000
-    </softwareDevTaxNumber>
+    def _find_text(self, root, name):
 
-</software>
+        for element in root.iter():
 
-<invoiceDirection>
-    OUTBOUND
-</invoiceDirection>
+            local_name = element.tag.split(
+                "}"
+            )[-1]
 
-<invoiceQueryParams>
+            if local_name == name:
+                return (
+                    element.text or ""
+                ).strip()
 
-    <mandatoryQueryParams>
+        return ""
 
-        <invoiceIssueDate>
+    def _check_response(self, root):
 
-            <dateFrom>
-                {date_from}
-            </dateFrom>
+        func_code = self._find_text(
+            root,
+            "funcCode"
+        )
 
-            <dateTo>
-                {date_to}
-            </dateTo>
+        error_code = self._find_text(
+            root,
+            "errorCode"
+        )
 
-        </invoiceIssueDate>
+        message = self._find_text(
+            root,
+            "message"
+        )
 
-    </mandatoryQueryParams>
+        if func_code != "OK":
 
-</invoiceQueryParams>
-
-</QueryInvoiceDigestRequest>
-"""
+            raise RuntimeError(
+                "NAV API-hiba. "
+                f"Kód: {error_code or func_code}. "
+                f"Üzenet: {message or 'Nincs részlet.'}"
+            )
 
     def query_invoice_digest(
         self,
         date_from,
-        date_to
+        date_to,
+        page=1
     ):
 
-        xml = (
-            self.build_query_invoice_digest_request(
-                date_from,
-                date_to
-            )
+        root = self._build_request(
+            "QueryInvoiceDigest"
+        )
+
+        self._add_text(
+            root,
+            self.API_NS,
+            "page",
+            page
+        )
+
+        self._add_text(
+            root,
+            self.API_NS,
+            "invoiceDirection",
+            "OUTBOUND"
+        )
+
+        params = ET.SubElement(
+            root,
+            f"{{{self.API_NS}}}invoiceQueryParams"
+        )
+
+        mandatory = ET.SubElement(
+            params,
+            f"{{{self.API_NS}}}mandatoryQueryParams"
+        )
+
+        issue_date = ET.SubElement(
+            mandatory,
+            f"{{{self.API_NS}}}invoiceIssueDate"
+        )
+
+        self._add_text(
+            issue_date,
+            self.API_NS,
+            "dateFrom",
+            date_from
+        )
+
+        self._add_text(
+            issue_date,
+            self.API_NS,
+            "dateTo",
+            date_to
         )
 
         return self._post(
             "queryInvoiceDigest",
-            xml
+            root
         )
 
-    def parse_invoice_digest_response(
-        self,
-        xml_text
-    ):
+    def test_connection(self):
 
-        root = etree.fromstring(
-            xml_text.encode("utf-8")
+        today = datetime.now(
+            timezone.utc
+        ).date().isoformat()
+
+        self.query_invoice_digest(
+            today,
+            today,
+            page=1
         )
 
-        result = []
-
-        digests = root.xpath(
-            "//*[local-name()='invoiceDigest']"
-        )
-
-        for digest in digests:
-
-            item = {
-                "invoice_number": "",
-                "invoice_operation": "",
-                "invoice_category": "",
-                "transaction_id": ""
-            }
-
-            invoice_number = digest.xpath(
-                "./*[local-name()='invoiceNumber']/text()"
-            )
-
-            if invoice_number:
-                item["invoice_number"] = (
-                    invoice_number[0]
-                )
-
-            invoice_operation = digest.xpath(
-                "./*[local-name()='invoiceOperation']/text()"
-            )
-
-            if invoice_operation:
-                item["invoice_operation"] = (
-                    invoice_operation[0]
-                )
-
-            invoice_category = digest.xpath(
-                "./*[local-name()='invoiceCategory']/text()"
-            )
-
-            if invoice_category:
-                item["invoice_category"] = (
-                    invoice_category[0]
-                )
-
-            transaction_id = digest.xpath(
-                "./*[local-name()='transactionId']/text()"
-            )
-
-            if transaction_id:
-                item["transaction_id"] = (
-                    transaction_id[0]
-                )
-
-            result.append(item)
-
-        return result
-
-    def build_query_invoice_data_request(
-        self,
-        transaction_id
-    ):
-
-        request_id = self._request_id()
-
-        timestamp = self._timestamp()
-
-        signature = (
-            self._request_signature(
-                request_id,
-                timestamp
-            )
-        )
-
-        return f"""
-<QueryInvoiceDataRequest xmlns="http://schemas.nav.gov.hu/OSA/3.0/api">
-
-<header>
-    <requestId>{request_id}</requestId>
-    <timestamp>{timestamp}</timestamp>
-    <requestVersion>3.0</requestVersion>
-    <headerVersion>1.0</headerVersion>
-</header>
-
-<user>
-
-    <login>{self.login_name}</login>
-
-    <passwordHash cryptoType="SHA-512">
-        {self._password_hash()}
-    </passwordHash>
-
-    <taxNumber>
-        {self.tax_number}
-    </taxNumber>
-
-    <requestSignature>
-        {signature}
-    </requestSignature>
-
-</user>
-
-<software>
-
-    <softwareId>
-        {self.software_id}
-    </softwareId>
-
-</software>
-
-<invoiceNumberQuery>
-
-    <transactionId>
-        {transaction_id}
-    </transactionId>
-
-</invoiceNumberQuery>
-
-</QueryInvoiceDataRequest>
-"""
-
-    def query_invoice_data(
-        self,
-        transaction_id
-    ):
-
-        xml = (
-            self.build_query_invoice_data_request(
-                transaction_id
-            )
-        )
-
-        return self._post(
-            "queryInvoiceData",
-            xml
-        )
-
-    def parse_invoice_data_response(
-        self,
-        xml_text
-    ):
-
-        root = etree.fromstring(
-            xml_text.encode("utf-8")
-        )
-
-        def get_value(xpath):
-
-            result = root.xpath(xpath)
-
-            if result:
-                return result[0]
-
-            return ""
-
-        gross_amount = get_value(
-            "//*[local-name()='invoiceGrossAmount']/text()"
-        )
-
-        try:
-            gross_amount = float(gross_amount)
-        except Exception:
-            gross_amount = 0
-
-        return {
-
-            "invoice_number": get_value(
-                "//*[local-name()='invoiceNumber']/text()"
-            ),
-
-            "invoice_date": get_value(
-                "//*[local-name()='invoiceIssueDate']/text()"
-            ),
-
-            "completion_date": get_value(
-                "//*[local-name()='invoiceDeliveryDate']/text()"
-            ),
-
-            "due_date": get_value(
-                "//*[local-name()='paymentDate']/text()"
-            ),
-
-            "customer_name": get_value(
-                "//*[local-name()='customerName']/text()"
-            ),
-
-            "customer_tax_number": get_value(
-                "//*[local-name()='taxpayerId']/text()"
-            ),
-
-            "gross_amount": gross_amount
-        }
+        return True
 
     def query_invoices(
         self,
@@ -418,67 +372,10 @@ class NAVOnlineInvoiceService:
         date_to
     ):
 
-        digest_response = (
-            self.query_invoice_digest(
-                date_from,
-                date_to
-            )
+        raise NotImplementedError(
+            "A teljes számlaimport még nincs "
+            "engedélyezve. Előbb a NAV "
+            "queryInvoiceData feldolgozását "
+            "és a módosító számlák kezelését "
+            "kell véglegesíteni."
         )
-
-        digests = (
-            self.parse_invoice_digest_response(
-                digest_response
-            )
-        )
-
-        invoices = []
-
-        for digest in digests:
-
-            transaction_id = (
-                digest["transaction_id"]
-            )
-
-            if not transaction_id:
-                continue
-
-            invoice_response = (
-                self.query_invoice_data(
-                    transaction_id
-                )
-            )
-
-            invoice = (
-                self.parse_invoice_data_response(
-                    invoice_response
-                )
-            )
-
-            invoice["transaction_id"] = (
-                transaction_id
-            )
-
-            invoice["invoice_operation"] = (
-                digest["invoice_operation"]
-            )
-
-            invoices.append(
-                invoice
-            )
-
-        return invoices
-
-    def test_connection(self):
-
-        try:
-
-            self.build_query_invoice_digest_request(
-                "2026-01-01",
-                "2026-01-02"
-            )
-
-            return True
-
-        except Exception:
-
-            return False
