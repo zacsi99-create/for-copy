@@ -109,4 +109,56 @@ class NAVXMLValidator:
 
             self._cache[schema_type] = schema
 
-    
+            return schema
+
+        except (etree.XMLSyntaxError, etree.XMLSchemaParseError) as ex:
+            raise NAVXMLValidationError(
+                f"NAV XSD betöltési hiba: {ex}"
+            ) from ex
+
+    def validate(self, xml_content, schema_type="api"):
+
+        schema = self._load_schema(schema_type)
+
+        parser = etree.XMLParser(
+            resolve_entities=False,
+            no_network=True,
+            load_dtd=False,
+            huge_tree=False
+        )
+
+        try:
+            if isinstance(xml_content, str):
+                xml_content = xml_content.encode("utf-8")
+
+            document = etree.fromstring(
+                xml_content,
+                parser
+            )
+
+        except etree.XMLSyntaxError as ex:
+            raise NAVXMLValidationError(
+                f"Érvénytelen XML: {ex}"
+            ) from ex
+
+        if not schema.validate(document):
+
+            errors = []
+
+            for error in schema.error_log:
+                errors.append(
+                    f"{error.line}. sor: {error.message}"
+                )
+
+            raise NAVXMLValidationError(
+                "NAV XML-sémahiba:\n"
+                + "\n".join(errors[:20])
+            )
+
+        return True
+
+    def validate_api(self, xml_content):
+        return self.validate(xml_content, "api")
+
+    def validate_invoice_data(self, xml_content):
+        return self.validate(xml_content, "data")
