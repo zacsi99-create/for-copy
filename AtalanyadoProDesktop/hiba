@@ -1,2 +1,1 @@
-cd /d D:\develop\AtalanyadoProDesktop
-curl.exe -f -L "https://raw.githubusercontent.com/nav-gov-hu/Common/main/src/schemas/nav/gov/hu/NTCA/common.xsd" -o "nav_schemas\common.xsd"
+python -c "from lxml import etree; r=etree.parse('nav_schemas/invoiceApi.xsd'); print([(x.get('namespace'),x.get('schemaLocation')) for x in r.xpath('//*[local-name()=\"import\"]')])"
