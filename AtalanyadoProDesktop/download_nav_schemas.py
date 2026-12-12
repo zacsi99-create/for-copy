@@ -1,3 +1,5 @@
+import truststore
+truststore.inject_into_ssl()
 import json
 from pathlib import Path
 from urllib.request import Request, urlopen
