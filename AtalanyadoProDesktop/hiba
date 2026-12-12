@@ -1,1 +1,3 @@
-python -c "from pathlib import Path; names=['partners_widget.py','invoices_widget.py','payments_widget.py','calculator_widget.py','import_widget.py']; root=Path('ui'); old='from ui.main_window import MainWindow'; new='from app_context import get_current_taxpayer_id'; files=[root/n for n in names]; assert all(old in p.read_text(encoding='utf-8-sig') for p in files), 'Hianyzik egy import, nincs modositas'; [(lambda p: p.write_text(p.read_text(encoding='utf-8-sig').replace(old,new).replace('MainWindow.get_current_taxpayer_id()','get_current_taxpayer_id()'),encoding='utf-8'))(p) for p in files]; print('5 widget javitva')"
+D:\develop\AtalanyadoProDesktop>python download_nav_schemas.py
+NAV XSD fájlok keresése...
+HIBA: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1010)>
