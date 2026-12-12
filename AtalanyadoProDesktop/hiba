@@ -1,12 +1,5 @@
-D:\develop\AtalanyadoProDesktop>python -c "from lxml import etree; p='nav_schemas/common.xsd'; etree.parse(p); print('common.xsd XML OK')"
-Traceback (most recent call last):
-  File "<string>", line 1, in <module>
-  File "src/lxml/etree.pyx", line 3717, in lxml.etree.parse
-  File "src/lxml/parser.pxi", line 2055, in lxml.etree._parseDocument
-  File "src/lxml/parser.pxi", line 2081, in lxml.etree._parseDocumentFromURL
-  File "src/lxml/parser.pxi", line 1972, in lxml.etree._parseDocFromFile
-  File "src/lxml/parser.pxi", line 1232, in lxml.etree._BaseParser._parseDocFromFile
-  File "src/lxml/parser.pxi", line 648, in lxml.etree._ParserContext._handleParseResultDoc
-  File "src/lxml/parser.pxi", line 766, in lxml.etree._handleParseResult
-  File "src/lxml/parser.pxi", line 688, in lxml.etree._raiseParseError
-OSError: Error reading file 'nav_schemas/common.xsd': failed to load external entity "nav_schemas/common.xsd"
+2026. 12. 12.  07:42           113 591 invoiceApi.xsd
+2026. 12. 12.  07:42            15 765 invoiceBase.xsd
+2026. 12. 12.  07:42           123 691 invoiceData.xsd
+               3 File(s)        253 047 bytes
+               2 Dir(s)  2 965 664 976 896 bytes free
