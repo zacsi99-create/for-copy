@@ -3,6 +3,30 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 
+import ssl
+import certifi
+
+def download(url):
+
+    request = Request(
+        url,
+        headers={
+            "User-Agent": "AtalanyadoProDesktop",
+            "Accept": "application/json"
+        }
+    )
+
+    context = ssl.create_default_context(
+        cafile=certifi.where()
+    )
+
+    with urlopen(
+        request,
+        timeout=60,
+        context=context
+    ) as response:
+        return response.read()
+
 from lxml import etree
 
 
