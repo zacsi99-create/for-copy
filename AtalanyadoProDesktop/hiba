@@ -1,1 +1,1 @@
-python -c "from lxml import etree; r=etree.parse('nav_schemas/invoiceApi.xsd'); print([(x.get('namespace'),x.get('schemaLocation')) for x in r.xpath('//*[local-name()=\"import\"]')])"
+findstr /i "import schemaLocation namespace" nav_schemas\invoiceApi.xsd
