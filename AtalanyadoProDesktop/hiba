@@ -1,1 +1,4 @@
-findstr /i "import schemaLocation namespace" nav_schemas\invoiceApi.xsd
+D:\develop\AtalanyadoProDesktop>findstr /i "import schemaLocation namespace" nav_schemas\invoiceApi.xsd
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="http://schemas.nav.gov.hu/OSA/3.0/api" xmlns:data="http://schemas.nav.gov.hu/OSA/3.0/data" xmlns:common="http://schemas.nav.gov.hu/NTCA/1.0/common" xmlns:base="http://schemas.nav.gov.hu/OSA/3.0/base" targetNamespace="http://schemas.nav.gov.hu/OSA/3.0/api" elementFormDefault="qualified" attributeFormDefault="unqualified">
+        <xs:import namespace="http://schemas.nav.gov.hu/NTCA/1.0/common"/>
+        <xs:import namespace="http://schemas.nav.gov.hu/OSA/3.0/base"/>
