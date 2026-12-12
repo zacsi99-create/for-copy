@@ -1,2 +1,1 @@
-D:\develop\AtalanyadoProDesktop>python nav_xml_validator.py
-HIBA: XSD betöltési hiba: Element '{http://www.w3.org/2001/XMLSchema}import': Failed to parse the XML resource 'file:/D:/develop/AtalanyadoProDesktop/nav_schemas/common.xsd'., line 9
+python -c "from lxml import etree; p='nav_schemas/common.xsd'; etree.parse(p); print('common.xsd XML OK')"
