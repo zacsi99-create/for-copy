@@ -1,3 +1,1 @@
-D:\develop\AtalanyadoProDesktop>python download_nav_schemas.py
-NAV XSD fájlok keresése...
-HIBA: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1010)>
+python -c "import truststore; truststore.inject_into_ssl(); import urllib.request; print(urllib.request.urlopen('https://api.github.com', timeout=15).status)"
