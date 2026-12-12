@@ -1,5 +1,2 @@
-2026. 12. 12.  07:42           113 591 invoiceApi.xsd
-2026. 12. 12.  07:42            15 765 invoiceBase.xsd
-2026. 12. 12.  07:42           123 691 invoiceData.xsd
-               3 File(s)        253 047 bytes
-               2 Dir(s)  2 965 664 976 896 bytes free
+cd /d D:\develop\AtalanyadoProDesktop
+curl.exe -f -L "https://raw.githubusercontent.com/nav-gov-hu/Common/main/src/schemas/nav/gov/hu/NTCA/common.xsd" -o "nav_schemas\common.xsd"
