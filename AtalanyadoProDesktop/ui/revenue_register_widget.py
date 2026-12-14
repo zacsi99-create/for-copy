@@ -1,12 +1,12 @@
 """Bevételi nyilvántartás: a számlák kiegyenlítései alapján."""
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QComboBox, QSpinBox,
     QPushButton, QLabel, QTableWidget, QTableWidgetItem, QMessageBox,
-    QTabWidget, QHeaderView,
+    QTabWidget, QFileDialog,
 )
 
 from app_context import get_current_taxpayer_id
@@ -43,6 +43,8 @@ class RevenueRegisterWidget(QWidget):
         self.year_spin.setRange(2020, 2100)
         self.year_spin.setValue(date.today().year)
         self.refresh_button = QPushButton("Frissítés")
+        self.export_button = QPushButton("Excel export")
+        self.export_button.clicked.connect(self.export_excel)
         self.taxpayer_label = QLabel("Aktív vállalkozó: nincs kiválasztva")
         self.summary_label = QLabel("Nincs betöltött adat.")
         self.warning_label = QLabel(
@@ -65,6 +67,7 @@ class RevenueRegisterWidget(QWidget):
         controls.addWidget(QLabel("Adóév:"))
         controls.addWidget(self.year_spin)
         controls.addWidget(self.refresh_button)
+        controls.addWidget(self.export_button)
         controls.addStretch()
 
         tabs = QTabWidget()
@@ -182,3 +185,97 @@ class RevenueRegisterWidget(QWidget):
         except Exception as ex:
             self._clear()
             QMessageBox.critical(self, "Bevételi nyilvántartás hiba", str(ex))
+
+    def export_excel(self):
+        """A képernyőn látható év teljes egyeztetési adatainak XLSX-exportja."""
+        taxpayer_id = get_current_taxpayer_id()
+        if taxpayer_id is None:
+            QMessageBox.warning(self, "Excel export", "Nincs aktív vállalkozó.")
+            return
+        year = self.year_spin.value()
+        filename, _ = QFileDialog.getSaveFileName(
+            self, "Bevételi nyilvántartás mentése",
+            f"beveteli_nyilvantartas_{taxpayer_id}_{year}.xlsx",
+            "Excel-munkafüzet (*.xlsx)",
+        )
+        if not filename:
+            return
+        if not filename.lower().endswith(".xlsx"):
+            filename += ".xlsx"
+        try:
+            from openpyxl import Workbook
+            from openpyxl.styles import Font, PatternFill
+            from openpyxl.utils import get_column_letter
+
+            # Újra lekérdezünk: az export nem függ a képernyőn megjelenített
+            # szöveges ezres tagolástól, így a cellák számként maradnak.
+            result = RevenueReconciliation(taxpayer_id, year).reconcile()
+            payments = self._load_payment_rows(taxpayer_id, year)
+            name = self._taxpayer_name(taxpayer_id)
+            book = Workbook()
+            sheet = book.active
+            sheet.title = "Havi bevételek"
+            sheet.append(["Vállalkozó", name])
+            sheet.append(["Adóév", year])
+            sheet.append(["Hónap", "Beérkezett összeg (Ft)"])
+            for month in range(1, 13):
+                sheet.append([MONTHS[month - 1], self._excel_number(
+                    result["monthly_revenues"].get(month, 0))])
+            sheet.append(["Összesen", self._excel_number(result["annual_revenue"])])
+            self._format_sheet(sheet, 3, (2,))
+
+            invoices = book.create_sheet("Számlák")
+            invoices.append(["Számlaszám", "Partner", "Pénznem", "Bruttó összeg",
+                             "Kiegyenlítve", "Hátralék", "Állapot"])
+            for row in result["results"]:
+                invoices.append([
+                    row["invoice_number"], row["partner_name"], row["currency"],
+                    self._excel_number(row["gross_amount"]),
+                    self._excel_number(row["paid_amount"]),
+                    self._excel_number(row["remaining_amount"]), row["status"],
+                ])
+            self._format_sheet(invoices, 1, (4, 5, 6))
+
+            paid = book.create_sheet("Kiegyenlítések")
+            paid.append(["Számlaszám", "Beérkezés dátuma", "Összeg (Ft)",
+                         "Kivonatszám", "Kivonat dátuma"])
+            for row in payments:
+                paid.append([
+                    row["invoice_number"], row["payment_date"],
+                    self._excel_number(row["amount"]), row["statement_number"] or "",
+                    row["statement_date"] or "",
+                ])
+            self._format_sheet(paid, 1, (3,))
+
+            review = book.create_sheet("Ellenőrzendő")
+            review.append(["Számlaszám", "Probléma"])
+            for row in result["results"]:
+                for issue in row["issues"]:
+                    review.append([row["invoice_number"], issue])
+            self._format_sheet(review, 1, ())
+            book.save(filename)
+            QMessageBox.information(self, "Excel export", f"Elmentve: {filename}")
+        except Exception as ex:
+            QMessageBox.critical(self, "Excel export hiba", str(ex))
+
+    @staticmethod
+    def _excel_number(value):
+        number = Decimal(str(value))
+        if not number.is_finite():
+            raise ValueError("Érvénytelen összeg az Excel-exportban.")
+        if number == number.to_integral_value():
+            return int(number)
+        return float(number)
+
+    @staticmethod
+    def _format_sheet(sheet, header_row, number_columns):
+        for cell in sheet[header_row]:
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = PatternFill("solid", fgColor="17365D")
+        for row in sheet.iter_rows(min_row=header_row + 1):
+            for col in number_columns:
+                row[col - 1].number_format = "0.00"
+        sheet.freeze_panes = f"A{header_row + 1}"
+        sheet.auto_filter.ref = f"A{header_row}:{get_column_letter(sheet.max_column)}{sheet.max_row}"
+        for col in range(1, sheet.max_column + 1):
+            sheet.column_dimensions[get_column_letter(col)].width = 26
