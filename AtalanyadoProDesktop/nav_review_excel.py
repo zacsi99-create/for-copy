@@ -1,5 +1,5 @@
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -33,7 +33,12 @@ class NAVReviewExcel:
         if value is None or value == "":
             return None
 
-        amount = Decimal(str(value))
+        try:
+            amount = Decimal(str(value))
+        except (InvalidOperation, TypeError) as ex:
+            raise ValueError(
+                "Érvénytelen Excel-összeg."
+            ) from ex
 
         if not amount.is_finite():
             raise ValueError(
@@ -88,14 +93,11 @@ class NAVReviewExcel:
 
         sheet.append([])
 
-        header_row = 5
-
         for column, header in enumerate(
-            self.HEADERS,
-            start=1
+            self.HEADERS, start=1
         ):
             cell = sheet.cell(
-                row=header_row,
+                row=5,
                 column=column,
                 value=header
             )
@@ -113,6 +115,13 @@ class NAVReviewExcel:
             cell.alignment = Alignment(
                 horizontal="center"
             )
+
+        colors = {
+            "READY": "E2F0D9",
+            "REVIEW": "FFF2CC",
+            "ERROR": "FCE4D6",
+            "SKIPPED": "D9E1F2"
+        }
 
         for item in results:
 
@@ -147,22 +156,13 @@ class NAVReviewExcel:
 
             amount_cell.number_format = "0.00"
 
-            status_cell = sheet.cell(
-                row=current_row,
-                column=2
-            )
-
-            status = item.get("status")
-
-            colors = {
-                "READY": "E2F0D9",
-                "REVIEW": "FFF2CC",
-                "ERROR": "FCE4D6",
-                "SKIPPED": "D9E1F2"
-            }
+            status = item.get("status", "")
 
             if status in colors:
-                status_cell.fill = PatternFill(
+                sheet.cell(
+                    row=current_row,
+                    column=2
+                ).fill = PatternFill(
                     fill_type="solid",
                     fgColor=colors[status]
                 )
@@ -173,15 +173,13 @@ class NAVReviewExcel:
         ]
 
         for index, width in enumerate(
-            widths,
-            start=1
+            widths, start=1
         ):
             sheet.column_dimensions[
                 get_column_letter(index)
             ].width = width
 
         sheet.freeze_panes = "A6"
-
         sheet.auto_filter.ref = (
             f"A5:K{sheet.max_row}"
         )
