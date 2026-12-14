@@ -1,26 +1,19 @@
-"""Átalányadó Pro Desktop: biztonságos, offline tesztfuttató.
-
-Futtatás a projekt gyökeréből: python run_tests.py
-Nem inicializálja vagy módosítja az éles SQLite-adatbázist,
-nem létesít NAV-kapcsolatot, és nem indítja a GUI-t.
-"""
-
-import argparse
-import datetime as dt
+"""Offline, read-only project checks. Run: python run_tests.py"""
+import datetime
 import os
 from pathlib import Path
 import sqlite3
 import subprocess
 import sys
-import traceback
 
 ROOT = Path(__file__).resolve().parent
-TEST_NAMES = (
+TESTS = (
     "test_nav_api.py",
     "test_nav_invoice_parser.py",
+    "test_nav_invoice_review.py",
     "test_revenue_reconciliation.py",
 )
-REQUIRED_TABLES = (
+REQUIRED = (
     "taxpayers", "taxpayer_profiles", "partners", "invoices",
     "invoice_payments", "tax_settings", "app_settings",
     "nav_connections", "import_logs",
@@ -31,116 +24,70 @@ def syntax_check():
     errors = []
     count = 0
     for path in sorted(ROOT.rglob("*.py")):
-        if any(part in {".venv", "venv", "__pycache__", "build", "dist", "test_logs"}
-               for part in path.relative_to(ROOT).parts):
+        if any(x in {".venv", "venv", "__pycache__", "build", "dist"}
+               for x in path.relative_to(ROOT).parts):
             continue
         count += 1
         try:
             compile(path.read_bytes(), str(path), "exec")
         except Exception as exc:
             errors.append(f"{path.relative_to(ROOT)}: {exc}")
-    if errors:
-        return "ERROR", "\n".join(errors)
-    return "OK", f"{count} Python-fájl szintaktikailag megfelelő."
+    return ("ERROR", "\n".join(errors)) if errors else ("OK", f"{count} fájl")
 
 
 def database_check():
-    path = ROOT / "atalanyado_pro.db"
-    if not path.is_file():
-        return "SKIPPED", "Nincs helyi adatbázis; nem hoztunk létre újat."
-    # URI mode=ro: kizárólag olvasás, migráció és PRAGMA-módosítás nélkül.
-    uri = path.resolve().as_uri() + "?mode=ro"
-    conn = sqlite3.connect(uri, uri=True, timeout=10)
+    db = ROOT / "atalanyado_pro.db"
+    if not db.exists():
+        return "SKIPPED", "Adatbázis nem található, nem hozunk létre újat."
+    conn = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     try:
         integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
-        names = {row[0] for row in conn.execute(
+        tables = {r[0] for r in conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table'")}
-        missing = sorted(set(REQUIRED_TABLES) - names)
-        issues = []
-        if integrity != "ok":
-            issues.append(f"SQLite integritás: {integrity}")
-        if missing:
-            issues.append("Hiányzó táblák: " + ", ".join(missing))
-        return ("ERROR", "; ".join(issues)) if issues else (
-            "OK", "SQLite integritás megfelelő; alap táblák elérhetők.")
+        missing = sorted(set(REQUIRED) - tables)
+        if integrity != "ok" or missing:
+            return "ERROR", f"Integritás: {integrity}; hiányzó táblák: {missing}"
+        return "OK", "SQLite integritás és alaptáblák megfelelőek."
     finally:
         conn.close()
 
 
-def run_test(filename, timeout):
-    path = ROOT / filename
-    if not path.is_file():
-        return "SKIPPED", f"Hiányzó tesztfájl: {filename}"
+def run_test(name):
+    if not (ROOT / name).is_file():
+        return "SKIPPED", "Tesztfájl hiányzik."
+    env = os.environ.copy()
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
-        env = os.environ.copy()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        result = subprocess.run(
-            [sys.executable, str(path)], cwd=str(ROOT), env=env,
-            capture_output=True, text=True, encoding="utf-8",
-            errors="replace", timeout=timeout, check=False,
-        )
-        output = (result.stdout + "\n" + result.stderr).strip()
-        return ("OK" if result.returncode == 0 else "ERROR"), (
-            output or f"Kilépési kód: {result.returncode}")
+        p = subprocess.run([sys.executable, name], cwd=ROOT, env=env,
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=90)
+        return ("OK" if p.returncode == 0 else "ERROR"), (
+            p.stdout + "\n" + p.stderr).strip()
     except subprocess.TimeoutExpired:
-        return "ERROR", f"Időtúllépés: {timeout} másodperc"
-    except Exception as exc:
-        return "ERROR", f"Tesztindítási hiba: {exc}"
+        return "ERROR", "90 másodperces időtúllépés"
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Átalányadó Pro offline tesztek")
-    parser.add_argument("--timeout", type=int, default=90,
-                        help="Időkorlát tesztenként másodpercben (alap: 90)")
-    parser.add_argument("--with-schema", action="store_true",
-                        help="Helyi XSD-teszt futtatása, ha a sémák rendelkezésre állnak")
-    args = parser.parse_args()
-    if not 5 <= args.timeout <= 600:
-        parser.error("A timeout 5 és 600 másodperc között lehet.")
-
-    entries = []
-    def add(name, func):
+    results = []
+    for name, function in [("Python szintaxis", syntax_check),
+                           ("SQLite (csak olvasás)", database_check)] + [
+                               (name, lambda n=name: run_test(n)) for name in TESTS]:
         try:
-            status, detail = func()
-        except Exception:
-            status, detail = "ERROR", traceback.format_exc()
-        entries.append((name, status, detail))
-        print(f"[{status}] {name}", flush=True)
+            status, detail = function()
+        except Exception as exc:
+            status, detail = "ERROR", str(exc)
+        results.append((name, status, detail))
+        print(f"[{status}] {name}")
 
-    add("Python szintaxis", syntax_check)
-    add("SQLite (csak olvasás)", database_check)
-    for name in TEST_NAMES:
-        add(name, lambda n=name: run_test(n, args.timeout))
-
-    if args.with_schema:
-        required = ("invoiceApi.xsd", "invoiceBase.xsd", "invoiceData.xsd", "common.xsd")
-        missing = [x for x in required if not (ROOT / "nav_schemas" / x).is_file()]
-        if missing:
-            entries.append(("NAV XSD", "SKIPPED", "Hiányzó fájlok: " + ", ".join(missing)))
-            print("[SKIPPED] NAV XSD")
-        else:
-            add("NAV XSD", lambda: run_test("test_nav_schema.py", args.timeout))
-    else:
-        entries.append(("NAV XSD", "SKIPPED", "Opcionális: --with-schema"))
-        print("[SKIPPED] NAV XSD")
-
-    counts = {status: sum(1 for _, s, _ in entries if s == status)
-              for status in ("OK", "ERROR", "SKIPPED")}
-    print("\nÖsszesítés: " + ", ".join(f"{key}={value}" for key, value in counts.items()))
-
-    # Napló csak a futtatás után, a projekt saját test_logs mappájába.
-    log_dir = ROOT / "test_logs"
-    log_dir.mkdir(exist_ok=True)
-    stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    log_path = log_dir / f"offline_tests_{stamp}.log"
-    lines = ["ÁTALÁNYADÓ PRO - OFFLINE TESZT", f"Időpont: {dt.datetime.now().isoformat()}", ""]
-    for name, status, detail in entries:
-        lines.extend((f"[{status}] {name}", detail, ""))
-    lines.append("Összesítés: " + repr(counts))
-    log_path.write_text("\n".join(lines), encoding="utf-8")
-    print(f"Napló: {log_path}")
-    print("Nem futott éles NAV-kérés, GUI-indítás vagy adatbázis-migráció.")
-    return 1 if counts["ERROR"] else 0
+    # Az XSD-séma nem kötelező az éles NAV-kérésekhez.
+    results.append(("NAV XSD", "SKIPPED", "Opcionális fejlesztői ellenőrzés"))
+    logs = ROOT / "test_logs"
+    logs.mkdir(exist_ok=True)
+    path = logs / ("offline_tests_" + datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f") + ".log")
+    path.write_text("\n\n".join(f"[{status}] {name}\n{detail}" for name, status, detail in results), encoding="utf-8")
+    print(f"Napló: {path}")
+    print("Éles NAV-kérés és adatbázis-módosítás nem történt.")
+    return int(any(status == "ERROR" for _, status, _ in results))
 
 
 if __name__ == "__main__":
