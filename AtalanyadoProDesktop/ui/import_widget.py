@@ -2,16 +2,28 @@ from datetime import datetime
 
 from PySide6.QtCore import QDate, QThread, Signal
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QFormLayout,
-    QLineEdit, QPushButton, QMessageBox, QDateEdit,
-    QTableWidget, QTableWidgetItem, QLabel,
-    QCheckBox, QGroupBox, QTabWidget
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QFormLayout,
+    QLineEdit,
+    QPushButton,
+    QMessageBox,
+    QDateEdit,
+    QTableWidget,
+    QTableWidgetItem,
+    QLabel,
+    QCheckBox,
+    QGroupBox,
+    QTabWidget,
+    QFileDialog
 )
 
 from database import get_connection
 from app_context import get_current_taxpayer_id
 from nav_api_client import NAVApiClient
 from nav_invoice_review import NAVInvoiceReview
+from nav_review_excel import NAVReviewExcel
 
 
 class NAVImportWorker(QThread):
@@ -21,15 +33,19 @@ class NAVImportWorker(QThread):
 
     def __init__(self, credentials, date_from, date_to):
         super().__init__()
+
         self.credentials = credentials.copy()
         self.date_from = date_from
         self.date_to = date_to
 
     def run(self):
+
         try:
             client = NAVApiClient(**self.credentials)
+
             invoices = client.query_invoices(
-                self.date_from, self.date_to
+                self.date_from,
+                self.date_to
             )
 
             if not isinstance(invoices, list):
@@ -38,7 +54,9 @@ class NAVImportWorker(QThread):
                 )
 
             review = NAVInvoiceReview()
+
             summary = review.process_invoices(invoices)
+
             self.completed.emit(summary)
 
         except Exception as ex:
@@ -54,7 +72,11 @@ class ImportWidget(QWidget):
         self.dirty = False
         self.worker = None
         self.current_log_id = None
+
         self.last_review = None
+        self.review_taxpayer_id = None
+        self.review_taxpayer_name = None
+        self.review_tax_year = None
 
         self.create_fields()
         self.create_layout()
@@ -67,7 +89,7 @@ class ImportWidget(QWidget):
 
         self.fields = {}
 
-        labels = {
+        self.labels = {
             "technical_user": "Technikai felhasználó",
             "login_name": "Bejelentkezési név",
             "password": "Jelszó",
@@ -77,7 +99,8 @@ class ImportWidget(QWidget):
             "software_id": "Software ID"
         }
 
-        for name in labels:
+        for name in self.labels:
+
             edit = QLineEdit()
 
             if name in (
@@ -91,8 +114,6 @@ class ImportWidget(QWidget):
 
             self.fields[name] = edit
 
-        self.labels = labels
-
         self.test_mode_check = QCheckBox(
             "NAV tesztrendszer"
         )
@@ -105,28 +126,43 @@ class ImportWidget(QWidget):
 
         self.date_to_edit = QDateEdit()
         self.date_to_edit.setCalendarPopup(True)
-        self.date_to_edit.setDate(QDate.currentDate())
+        self.date_to_edit.setDate(
+            QDate.currentDate()
+        )
 
         self.save_button = QPushButton(
             "NAV kapcsolat mentése"
         )
+
         self.test_button = QPushButton(
             "Kapcsolat tesztelése"
         )
+
         self.import_button = QPushButton(
             "NAV számlák lekérdezése"
         )
-        self.refresh_button = QPushButton("Frissítés")
+
+        self.export_button = QPushButton(
+            "Ellenőrzési lista exportálása Excelbe"
+        )
+
+        self.export_button.setEnabled(False)
+
+        self.refresh_button = QPushButton(
+            "Frissítés"
+        )
 
         self.status_label = QLabel(
             "NAV kapcsolat ellenőrzésre vár."
         )
+
         self.summary_label = QLabel(
             "Nincs feldolgozott számlalista."
         )
 
         self.review_table = QTableWidget()
         self.review_table.setColumnCount(4)
+
         self.review_table.setHorizontalHeaderLabels([
             "Számlaszám",
             "Státusz",
@@ -136,9 +172,15 @@ class ImportWidget(QWidget):
 
         self.log_table = QTableWidget()
         self.log_table.setColumnCount(7)
+
         self.log_table.setHorizontalHeaderLabels([
-            "ID", "Típus", "Indult", "Befejezve",
-            "Importált", "Státusz", "Hibaüzenet"
+            "ID",
+            "Típus",
+            "Indult",
+            "Befejezve",
+            "Importált",
+            "Státusz",
+            "Hibaüzenet"
         ])
 
         for table in (
@@ -156,41 +198,52 @@ class ImportWidget(QWidget):
         connection_group = QGroupBox(
             "NAV kapcsolati adatok"
         )
+
         form = QFormLayout()
 
         for name, label in self.labels.items():
             form.addRow(label, self.fields[name])
 
         form.addRow(self.test_mode_check)
-        connection_group.setLayout(form)
 
+        connection_group.setLayout(form)
         layout.addWidget(connection_group)
 
         dates = QFormLayout()
+
         dates.addRow(
-            "Kezdődátum", self.date_from_edit
+            "Kezdődátum",
+            self.date_from_edit
         )
+
         dates.addRow(
-            "Záródátum", self.date_to_edit
+            "Záródátum",
+            self.date_to_edit
         )
 
         layout.addLayout(dates)
 
         buttons = QHBoxLayout()
+
         buttons.addWidget(self.save_button)
         buttons.addWidget(self.test_button)
         buttons.addWidget(self.refresh_button)
 
         layout.addLayout(buttons)
+
         layout.addWidget(self.import_button)
+        layout.addWidget(self.export_button)
+
         layout.addWidget(self.status_label)
         layout.addWidget(self.summary_label)
 
         tabs = QTabWidget()
+
         tabs.addTab(
             self.review_table,
             "Számlaellenőrzés"
         )
+
         tabs.addTab(
             self.log_table,
             "Importnapló"
@@ -201,7 +254,9 @@ class ImportWidget(QWidget):
     def connect_signals(self):
 
         for field in self.fields.values():
-            field.textChanged.connect(self.mark_dirty)
+            field.textChanged.connect(
+                self.mark_dirty
+            )
 
         self.test_mode_check.toggled.connect(
             self.mark_dirty
@@ -210,12 +265,19 @@ class ImportWidget(QWidget):
         self.save_button.clicked.connect(
             self.save_connection
         )
+
         self.test_button.clicked.connect(
             self.test_connection
         )
+
         self.import_button.clicked.connect(
             self.import_invoices
         )
+
+        self.export_button.clicked.connect(
+            self.export_review
+        )
+
         self.refresh_button.clicked.connect(
             self.refresh_data
         )
@@ -225,6 +287,21 @@ class ImportWidget(QWidget):
 
     def get_taxpayer_id(self):
         return get_current_taxpayer_id()
+
+    def clear_review(self):
+
+        self.last_review = None
+        self.review_taxpayer_id = None
+        self.review_taxpayer_name = None
+        self.review_tax_year = None
+
+        self.review_table.setRowCount(0)
+
+        self.summary_label.setText(
+            "Nincs feldolgozott számlalista."
+        )
+
+        self.export_button.setEnabled(False)
 
     def credentials(self):
 
@@ -246,7 +323,8 @@ class ImportWidget(QWidget):
         )
 
         missing = [
-            name for name in required
+            name
+            for name in required
             if not values[name]
         ]
 
@@ -258,11 +336,38 @@ class ImportWidget(QWidget):
 
         return values
 
+    def get_taxpayer_name(self, taxpayer_id):
+
+        conn = get_connection()
+
+        try:
+            row = conn.execute(
+                """
+                SELECT name
+                FROM taxpayers
+                WHERE id = ?
+                """,
+                (taxpayer_id,)
+            ).fetchone()
+
+        finally:
+            conn.close()
+
+        if row is None:
+            raise ValueError(
+                "A vállalkozó nem található."
+            )
+
+        return row["name"]
+
     def load_connection(self):
 
         taxpayer_id = self.get_taxpayer_id()
 
         if taxpayer_id is None:
+            return
+
+        if self.worker is not None:
             return
 
         if self.dirty:
@@ -271,6 +376,12 @@ class ImportWidget(QWidget):
                 "Előbb mentsd a módosításokat."
             )
             return
+
+        if (
+            self.loaded_taxpayer_id is not None
+            and taxpayer_id != self.loaded_taxpayer_id
+        ):
+            self.clear_review()
 
         conn = get_connection()
 
@@ -283,6 +394,7 @@ class ImportWidget(QWidget):
                 """,
                 (taxpayer_id,)
             ).fetchone()
+
         finally:
             conn.close()
 
@@ -294,6 +406,7 @@ class ImportWidget(QWidget):
         self.test_mode_check.setChecked(False)
 
         if row:
+
             for name, field in self.fields.items():
                 field.setText(row[name] or "")
 
@@ -315,7 +428,9 @@ class ImportWidget(QWidget):
 
         if taxpayer_id is None:
             QMessageBox.warning(
-                self, "Hiba", "Nincs aktív vállalkozó."
+                self,
+                "Hiba",
+                "Nincs aktív vállalkozó."
             )
             return
 
@@ -381,8 +496,11 @@ class ImportWidget(QWidget):
 
         except Exception as ex:
             conn.rollback()
+
             QMessageBox.critical(
-                self, "Mentési hiba", str(ex)
+                self,
+                "Mentési hiba",
+                str(ex)
             )
             return
 
@@ -391,6 +509,7 @@ class ImportWidget(QWidget):
 
         self.loaded_taxpayer_id = taxpayer_id
         self.dirty = False
+
         self.status_label.setText(
             "NAV kapcsolati adatok mentve."
         )
@@ -407,8 +526,10 @@ class ImportWidget(QWidget):
 
         if self.get_taxpayer_id() != self.loaded_taxpayer_id:
             QMessageBox.warning(
-                self, "Hiba",
-                "A NAV-adatok nem az aktív vállalkozóhoz tartoznak."
+                self,
+                "Hiba",
+                "A NAV-adatok nem az aktív "
+                "vállalkozóhoz tartoznak."
             )
             return
 
@@ -430,8 +551,11 @@ class ImportWidget(QWidget):
             self.status_label.setText(
                 "NAV kapcsolati hiba."
             )
+
             QMessageBox.critical(
-                self, "NAV hiba", str(ex)
+                self,
+                "NAV hiba",
+                str(ex)
             )
 
     def create_log(self, taxpayer_id):
@@ -509,11 +633,16 @@ class ImportWidget(QWidget):
 
         if taxpayer_id is None:
             QMessageBox.warning(
-                self, "Hiba", "Nincs aktív vállalkozó."
+                self,
+                "Hiba",
+                "Nincs aktív vállalkozó."
             )
             return
 
-        if self.dirty or taxpayer_id != self.loaded_taxpayer_id:
+        if (
+            self.dirty
+            or taxpayer_id != self.loaded_taxpayer_id
+        ):
             QMessageBox.warning(
                 self,
                 "Mentés szükséges",
@@ -531,17 +660,33 @@ class ImportWidget(QWidget):
 
         try:
             values = self.credentials()
-            self.current_log_id = self.create_log(
+
+            taxpayer_name = self.get_taxpayer_name(
+                taxpayer_id
+            )
+
+            log_id = self.create_log(
                 taxpayer_id
             )
 
         except Exception as ex:
             QMessageBox.critical(
-                self, "Hiba", str(ex)
+                self,
+                "Hiba",
+                str(ex)
             )
             return
 
-        self.review_table.setRowCount(0)
+        self.clear_review()
+
+        self.review_taxpayer_id = taxpayer_id
+        self.review_taxpayer_name = taxpayer_name
+        self.review_tax_year = (
+            self.date_from_edit.date().year()
+        )
+
+        self.current_log_id = log_id
+
         self.summary_label.setText(
             "Lekérdezés folyamatban..."
         )
@@ -567,9 +712,11 @@ class ImportWidget(QWidget):
         self.worker.completed.connect(
             self.import_completed
         )
+
         self.worker.failed.connect(
             self.import_failed
         )
+
         self.worker.finished.connect(
             self.worker_finished
         )
@@ -582,7 +729,9 @@ class ImportWidget(QWidget):
 
         results = summary["results"]
 
-        self.review_table.setRowCount(len(results))
+        self.review_table.setRowCount(
+            len(results)
+        )
 
         for row_index, item in enumerate(results):
 
@@ -624,6 +773,10 @@ class ImportWidget(QWidget):
             "Számlák nem kerültek könyvelésre."
         )
 
+        self.export_button.setEnabled(
+            bool(results)
+        )
+
         self.load_logs()
 
     def import_failed(self, message):
@@ -661,6 +814,70 @@ class ImportWidget(QWidget):
             self.worker = None
 
         self.current_log_id = None
+
+    def export_review(self):
+
+        if not self.last_review:
+            QMessageBox.warning(
+                self,
+                "Excel-export",
+                "Nincs exportálható ellenőrzési lista."
+            )
+            return
+
+        if (
+            self.get_taxpayer_id()
+            != self.review_taxpayer_id
+        ):
+            QMessageBox.warning(
+                self,
+                "Excel-export",
+                "A lista másik vállalkozóhoz tartozik."
+            )
+            return
+
+        suggested_name = (
+            "NAV_ellenorzes_"
+            + str(self.review_taxpayer_id)
+            + "_"
+            + datetime.now().strftime("%Y%m%d_%H%M%S")
+            + ".xlsx"
+        )
+
+        filename, _ = QFileDialog.getSaveFileName(
+            self,
+            "NAV ellenőrzési lista mentése",
+            suggested_name,
+            "Excel fájlok (*.xlsx)"
+        )
+
+        if not filename:
+            return
+
+        try:
+            exporter = NAVReviewExcel(
+                taxpayer_name=self.review_taxpayer_name,
+                tax_year=self.review_tax_year
+            )
+
+            saved_path = exporter.export(
+                self.last_review,
+                filename
+            )
+
+            QMessageBox.information(
+                self,
+                "Excel-export",
+                "Az ellenőrzési lista elmentve:\n"
+                + saved_path
+            )
+
+        except Exception as ex:
+            QMessageBox.critical(
+                self,
+                "Excel-export hiba",
+                str(ex)
+            )
 
     def load_logs(self):
 
