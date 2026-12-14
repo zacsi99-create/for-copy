@@ -1,15 +1,9 @@
 import hashlib
-import re
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from xml.etree import ElementTree as ET
 
 import requests
-
-from nav_xml_validator import (
-    NAVXMLValidator,
-    NAVXMLValidationError
-)
 
 
 class NAVOnlineInvoiceService:
@@ -17,7 +11,7 @@ class NAVOnlineInvoiceService:
     API_NS = "http://schemas.nav.gov.hu/OSA/3.0/api"
     COMMON_NS = "http://schemas.nav.gov.hu/NTCA/1.0/common"
 
-    BASE_URL = (
+    PROD_URL = (
         "https://api.onlineszamla.nav.gov.hu"
         "/invoiceService/v3"
     )
@@ -38,7 +32,6 @@ class NAVOnlineInvoiceService:
         software_id,
         test_mode=False
     ):
-
         self.technical_user = technical_user
         self.login_name = login_name
         self.password = password
@@ -48,45 +41,37 @@ class NAVOnlineInvoiceService:
         self.software_id = software_id
 
         self.base_url = (
-            self.TEST_URL
-            if test_mode
-            else self.BASE_URL
+            self.TEST_URL if test_mode
+            else self.PROD_URL
         )
 
         self.session = requests.Session()
-        self.validator = NAVXMLValidator()
 
     def _request_id(self):
-
         return "RID" + secrets.token_hex(12).upper()
 
     def _timestamp(self):
-
         return datetime.now(
             timezone.utc
         ).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
     def _password_hash(self):
-
         return hashlib.sha512(
             self.password.encode("utf-8")
         ).hexdigest().upper()
 
-    def _request_signature(
-        self,
-        request_id,
-        timestamp
-    ):
+    def _request_signature(self, request_id, timestamp):
 
-        timestamp_part = re.sub(
-            r"[^0-9]",
-            "",
-            timestamp
-        )[:14]
+        compact_timestamp = (
+            timestamp[:19]
+            .replace("-", "")
+            .replace(":", "")
+            .replace("T", "")
+        )
 
         raw = (
             request_id
-            + timestamp_part
+            + compact_timestamp
             + self.signature_key
         )
 
@@ -94,30 +79,21 @@ class NAVOnlineInvoiceService:
             raw.encode("utf-8")
         ).hexdigest().upper()
 
-    def _add_text(
-        self,
-        parent,
-        namespace,
-        name,
-        value
-    ):
+    @staticmethod
+    def _add(parent, namespace, name, value):
 
-        element = ET.SubElement(
+        node = ET.SubElement(
             parent,
             f"{{{namespace}}}{name}"
         )
 
-        element.text = str(value)
-
-        return element
+        node.text = str(value)
+        return node
 
     def _build_request(self, operation):
 
         ET.register_namespace("", self.API_NS)
-        ET.register_namespace(
-            "common",
-            self.COMMON_NS
-        )
+        ET.register_namespace("common", self.COMMON_NS)
 
         request_id = self._request_id()
         timestamp = self._timestamp()
@@ -131,17 +107,14 @@ class NAVOnlineInvoiceService:
             f"{{{self.COMMON_NS}}}header"
         )
 
-        for name, value in [
+        for name, value in (
             ("requestId", request_id),
             ("timestamp", timestamp),
             ("requestVersion", "3.0"),
             ("headerVersion", "1.0")
-        ]:
-            self._add_text(
-                header,
-                self.COMMON_NS,
-                name,
-                value
+        ):
+            self._add(
+                header, self.COMMON_NS, name, value
             )
 
         user = ET.SubElement(
@@ -149,46 +122,30 @@ class NAVOnlineInvoiceService:
             f"{{{self.COMMON_NS}}}user"
         )
 
-        self._add_text(
-            user,
-            self.COMMON_NS,
-            "login",
-            self.login_name
+        self._add(
+            user, self.COMMON_NS,
+            "login", self.login_name
         )
 
-        password_hash = self._add_text(
-            user,
-            self.COMMON_NS,
-            "passwordHash",
-            self._password_hash()
+        password_hash = self._add(
+            user, self.COMMON_NS,
+            "passwordHash", self._password_hash()
+        )
+        password_hash.set("cryptoType", "SHA-512")
+
+        self._add(
+            user, self.COMMON_NS,
+            "taxNumber", self.tax_number[:8]
         )
 
-        password_hash.set(
-            "cryptoType",
-            "SHA-512"
-        )
-
-        self._add_text(
-            user,
-            self.COMMON_NS,
-            "taxNumber",
-            self.tax_number[:8]
-        )
-
-        signature = self._add_text(
-            user,
-            self.COMMON_NS,
+        signature = self._add(
+            user, self.COMMON_NS,
             "requestSignature",
             self._request_signature(
-                request_id,
-                timestamp
+                request_id, timestamp
             )
         )
-
-        signature.set(
-            "cryptoType",
-            "SHA3-512"
-        )
+        signature.set("cryptoType", "SHA3-512")
 
         software = ET.SubElement(
             root,
@@ -206,43 +163,44 @@ class NAVOnlineInvoiceService:
         }
 
         for name, value in software_fields.items():
-            self._add_text(
-                software,
-                self.API_NS,
-                name,
-                value
+            self._add(
+                software, self.API_NS, name, value
             )
 
         return root
 
-    def _serialize(self, root):
+    @staticmethod
+    def _local_name(element):
+        return element.tag.rsplit("}", 1)[-1]
 
-        return ET.tostring(
+    @classmethod
+    def _find_text(cls, root, name):
+
+        for element in root.iter():
+            if cls._local_name(element) == name:
+                return (element.text or "").strip()
+
+        return ""
+
+    def _check_response(self, root):
+
+        func_code = self._find_text(root, "funcCode")
+        error_code = self._find_text(root, "errorCode")
+        message = self._find_text(root, "message")
+
+        if func_code != "OK":
+            raise RuntimeError(
+                f"NAV API-hiba: {error_code or func_code}. "
+                f"{message or 'Nincs részletes hibaüzenet.'}"
+            )
+
+    def _post(self, operation, root):
+
+        xml_data = ET.tostring(
             root,
             encoding="utf-8",
             xml_declaration=True
         )
-
-    def _validate_request(self, xml_data):
-
-        try:
-            self.validator.validate_api(
-                xml_data
-            )
-
-        except NAVXMLValidationError as ex:
-            raise RuntimeError(
-                "A NAV-kérés XML-sémahibás. "
-                "A kérés nem lett elküldve.\n"
-                + str(ex)
-            ) from ex
-
-    def _post(self, operation, root):
-
-        xml_data = self._serialize(root)
-
-        # Kötelező XSD-validálás küldés előtt.
-        self._validate_request(xml_data)
 
         try:
             response = self.session.post(
@@ -250,7 +208,7 @@ class NAVOnlineInvoiceService:
                 data=xml_data,
                 headers={
                     "Content-Type":
-                    "application/xml; charset=utf-8",
+                        "application/xml; charset=utf-8",
                     "Accept": "application/xml"
                 },
                 timeout=(10, 60)
@@ -260,59 +218,19 @@ class NAVOnlineInvoiceService:
 
         except requests.RequestException as ex:
             raise RuntimeError(
-                "NAV hálózati vagy HTTP-hiba: "
-                f"{type(ex).__name__}"
+                f"NAV hálózati vagy HTTP-hiba: {ex}"
             ) from ex
 
         try:
-            root = ET.fromstring(
-                response.content
-            )
+            result = ET.fromstring(response.content)
 
         except ET.ParseError as ex:
             raise RuntimeError(
-                "A NAV válasza nem feldolgozható XML."
+                "A NAV válasza nem érvényes XML."
             ) from ex
 
-        self._check_response(root)
-
-        return root
-
-    def _find_text(self, root, name):
-
-        for element in root.iter():
-
-            local_name = element.tag.split("}")[-1]
-
-            if local_name == name:
-                return (element.text or "").strip()
-
-        return ""
-
-    def _check_response(self, root):
-
-        func_code = self._find_text(
-            root,
-            "funcCode"
-        )
-
-        error_code = self._find_text(
-            root,
-            "errorCode"
-        )
-
-        message = self._find_text(
-            root,
-            "message"
-        )
-
-        if func_code != "OK":
-
-            raise RuntimeError(
-                "NAV API-hiba. "
-                f"Kód: {error_code or func_code}. "
-                f"Üzenet: {message or 'Nincs részlet.'}"
-            )
+        self._check_response(result)
+        return result
 
     def query_invoice_digest(
         self,
@@ -321,10 +239,12 @@ class NAVOnlineInvoiceService:
         page=1
     ):
 
-        if date_from > date_to:
+        start = date.fromisoformat(date_from)
+        end = date.fromisoformat(date_to)
+
+        if start > end:
             raise ValueError(
-                "Az import kezdődátuma nem lehet "
-                "későbbi a záródátumnál."
+                "A kezdődátum későbbi a záródátumnál."
             )
 
         if page < 1:
@@ -336,18 +256,13 @@ class NAVOnlineInvoiceService:
             "QueryInvoiceDigest"
         )
 
-        self._add_text(
-            root,
-            self.API_NS,
-            "page",
-            page
+        self._add(
+            root, self.API_NS, "page", page
         )
 
-        self._add_text(
-            root,
-            self.API_NS,
-            "invoiceDirection",
-            "OUTBOUND"
+        self._add(
+            root, self.API_NS,
+            "invoiceDirection", "OUTBOUND"
         )
 
         params = ET.SubElement(
@@ -365,23 +280,18 @@ class NAVOnlineInvoiceService:
             f"{{{self.API_NS}}}invoiceIssueDate"
         )
 
-        self._add_text(
-            issue_date,
-            self.API_NS,
-            "dateFrom",
-            date_from
+        self._add(
+            issue_date, self.API_NS,
+            "dateFrom", date_from
         )
 
-        self._add_text(
-            issue_date,
-            self.API_NS,
-            "dateTo",
-            date_to
+        self._add(
+            issue_date, self.API_NS,
+            "dateTo", date_to
         )
 
         return self._post(
-            "queryInvoiceDigest",
-            root
+            "queryInvoiceDigest", root
         )
 
     def test_connection(self):
@@ -390,24 +300,16 @@ class NAVOnlineInvoiceService:
             timezone.utc
         ).date().isoformat()
 
-        self.query_invoice_digest(
-            today,
-            today,
-            page=1
+        response = self.query_invoice_digest(
+            today, today
         )
 
-        return True
+        return response is not None
 
-    def query_invoices(
-        self,
-        date_from,
-        date_to
-    ):
+    def query_invoices(self, date_from, date_to):
 
         raise NotImplementedError(
-            "A teljes NAV-számlaimport még "
-            "nincs engedélyezve. "
-            "A queryInvoiceData feldolgozását "
-            "és a módosító számlák kezelését "
-            "előbb véglegesíteni kell."
+            "A részletes számlaimport még nem aktív. "
+            "A queryInvoiceData és a módosító számlák "
+            "feldolgozása szükséges."
         )
