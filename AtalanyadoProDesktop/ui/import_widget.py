@@ -2,105 +2,50 @@ from datetime import datetime
 
 from PySide6.QtCore import QDate, QThread, Signal
 from PySide6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QFormLayout,
-    QLineEdit,
-    QPushButton,
-    QMessageBox,
-    QDateEdit,
-    QTableWidget,
-    QTableWidgetItem,
-    QLabel,
-    QCheckBox,
-    QGroupBox
+    QWidget, QVBoxLayout, QHBoxLayout, QFormLayout,
+    QLineEdit, QPushButton, QMessageBox, QDateEdit,
+    QTableWidget, QTableWidgetItem, QLabel,
+    QCheckBox, QGroupBox, QTabWidget
 )
 
 from database import get_connection
 from app_context import get_current_taxpayer_id
 from nav_api_client import NAVApiClient
-from nav_import_service import InvoiceImportService
+from nav_invoice_review import NAVInvoiceReview
 
 
 class NAVImportWorker(QThread):
 
-    finished_result = Signal(object)
+    completed = Signal(object)
     failed = Signal(str)
 
-    def __init__(
-        self,
-        credentials,
-        taxpayer_id,
-        date_from,
-        date_to
-    ):
+    def __init__(self, credentials, date_from, date_to):
         super().__init__()
-
         self.credentials = credentials.copy()
-        self.taxpayer_id = taxpayer_id
         self.date_from = date_from
         self.date_to = date_to
 
     def run(self):
-
         try:
-            client = NAVApiClient(
-                technical_user=self.credentials[
-                    "technical_user"
-                ],
-                login_name=self.credentials[
-                    "login_name"
-                ],
-                password=self.credentials[
-                    "password"
-                ],
-                signature_key=self.credentials[
-                    "signature_key"
-                ],
-                exchange_key=self.credentials[
-                    "exchange_key"
-                ],
-                tax_number=self.credentials[
-                    "tax_number"
-                ],
-                software_id=self.credentials[
-                    "software_id"
-                ],
-                test_mode=self.credentials[
-                    "test_mode"
-                ]
-            )
-
+            client = NAVApiClient(**self.credentials)
             invoices = client.query_invoices(
-                self.date_from,
-                self.date_to
+                self.date_from, self.date_to
             )
 
             if not isinstance(invoices, list):
                 raise RuntimeError(
-                    "A NAV nem adott vissza "
-                    "feldolgozható számlalistát."
+                    "A NAV nem adott vissza számlalistát."
                 )
 
-            # Az éles adatbázis-importot csak
-            # külön engedélyezett, ellenőrzött
-            # NAV-klienssel lehet aktiválni.
-            self.finished_result.emit({
-                "fetched_count": len(invoices),
-                "invoices": invoices
-            })
+            review = NAVInvoiceReview()
+            summary = review.process_invoices(invoices)
+            self.completed.emit(summary)
 
         except Exception as ex:
             self.failed.emit(str(ex))
 
 
 class ImportWidget(QWidget):
-
-    # A NAV-kliens XML-megfelelősége és a
-    # módosító számlák kezelése még nem
-    # hitelesített. Éles mentés letiltva.
-    ENABLE_DATABASE_IMPORT = False
 
     def __init__(self):
         super().__init__()
@@ -109,6 +54,7 @@ class ImportWidget(QWidget):
         self.dirty = False
         self.worker = None
         self.current_log_id = None
+        self.last_review = None
 
         self.create_fields()
         self.create_layout()
@@ -119,41 +65,37 @@ class ImportWidget(QWidget):
 
     def create_fields(self):
 
-        self.technical_user_edit = QLineEdit()
-        self.login_name_edit = QLineEdit()
+        self.fields = {}
 
-        self.password_edit = QLineEdit()
-        self.password_edit.setEchoMode(
-            QLineEdit.EchoMode.Password
-        )
+        labels = {
+            "technical_user": "Technikai felhasználó",
+            "login_name": "Bejelentkezési név",
+            "password": "Jelszó",
+            "tax_number": "Adószám",
+            "signature_key": "Aláírókulcs",
+            "exchange_key": "Cserekulcs",
+            "software_id": "Software ID"
+        }
 
-        self.tax_number_edit = QLineEdit()
+        for name in labels:
+            edit = QLineEdit()
 
-        self.signature_key_edit = QLineEdit()
-        self.signature_key_edit.setEchoMode(
-            QLineEdit.EchoMode.Password
-        )
+            if name in (
+                "password",
+                "signature_key",
+                "exchange_key"
+            ):
+                edit.setEchoMode(
+                    QLineEdit.EchoMode.Password
+                )
 
-        self.exchange_key_edit = QLineEdit()
-        self.exchange_key_edit.setEchoMode(
-            QLineEdit.EchoMode.Password
-        )
+            self.fields[name] = edit
 
-        self.software_id_edit = QLineEdit()
+        self.labels = labels
 
         self.test_mode_check = QCheckBox(
             "NAV tesztrendszer"
         )
-
-        self.fields = {
-            "technical_user": self.technical_user_edit,
-            "login_name": self.login_name_edit,
-            "password": self.password_edit,
-            "tax_number": self.tax_number_edit,
-            "signature_key": self.signature_key_edit,
-            "exchange_key": self.exchange_key_edit,
-            "software_id": self.software_id_edit
-        }
 
         self.date_from_edit = QDateEdit()
         self.date_from_edit.setCalendarPopup(True)
@@ -163,50 +105,49 @@ class ImportWidget(QWidget):
 
         self.date_to_edit = QDateEdit()
         self.date_to_edit.setCalendarPopup(True)
-        self.date_to_edit.setDate(
-            QDate.currentDate()
-        )
+        self.date_to_edit.setDate(QDate.currentDate())
 
         self.save_button = QPushButton(
             "NAV kapcsolat mentése"
         )
-
         self.test_button = QPushButton(
             "Kapcsolat tesztelése"
         )
-
         self.import_button = QPushButton(
             "NAV számlák lekérdezése"
         )
-
-        self.refresh_button = QPushButton(
-            "Frissítés"
-        )
+        self.refresh_button = QPushButton("Frissítés")
 
         self.status_label = QLabel(
             "NAV kapcsolat ellenőrzésre vár."
         )
-
-        self.result_label = QLabel(
-            "Lekérdezett számlák: 0"
+        self.summary_label = QLabel(
+            "Nincs feldolgozott számlalista."
         )
+
+        self.review_table = QTableWidget()
+        self.review_table.setColumnCount(4)
+        self.review_table.setHorizontalHeaderLabels([
+            "Számlaszám",
+            "Státusz",
+            "Művelet",
+            "Megjegyzés"
+        ])
 
         self.log_table = QTableWidget()
         self.log_table.setColumnCount(7)
-
         self.log_table.setHorizontalHeaderLabels([
-            "ID",
-            "Típus",
-            "Indult",
-            "Befejezve",
-            "Importált",
-            "Státusz",
-            "Hibaüzenet"
+            "ID", "Típus", "Indult", "Befejezve",
+            "Importált", "Státusz", "Hibaüzenet"
         ])
 
-        self.log_table.setEditTriggers(
-            QTableWidget.EditTrigger.NoEditTriggers
-        )
+        for table in (
+            self.review_table,
+            self.log_table
+        ):
+            table.setEditTriggers(
+                QTableWidget.EditTrigger.NoEditTriggers
+            )
 
     def create_layout(self):
 
@@ -215,94 +156,52 @@ class ImportWidget(QWidget):
         connection_group = QGroupBox(
             "NAV kapcsolati adatok"
         )
-
         form = QFormLayout()
 
-        form.addRow(
-            "Technikai felhasználó",
-            self.technical_user_edit
-        )
-
-        form.addRow(
-            "Bejelentkezési név",
-            self.login_name_edit
-        )
-
-        form.addRow(
-            "Jelszó",
-            self.password_edit
-        )
-
-        form.addRow(
-            "Adószám",
-            self.tax_number_edit
-        )
-
-        form.addRow(
-            "Aláírókulcs",
-            self.signature_key_edit
-        )
-
-        form.addRow(
-            "Cserekulcs",
-            self.exchange_key_edit
-        )
-
-        form.addRow(
-            "Software ID",
-            self.software_id_edit
-        )
+        for name, label in self.labels.items():
+            form.addRow(label, self.fields[name])
 
         form.addRow(self.test_mode_check)
-
         connection_group.setLayout(form)
 
         layout.addWidget(connection_group)
 
-        date_group = QGroupBox(
-            "Lekérdezési időszak"
+        dates = QFormLayout()
+        dates.addRow(
+            "Kezdődátum", self.date_from_edit
+        )
+        dates.addRow(
+            "Záródátum", self.date_to_edit
         )
 
-        date_form = QFormLayout()
-
-        date_form.addRow(
-            "Kezdődátum",
-            self.date_from_edit
-        )
-
-        date_form.addRow(
-            "Záródátum",
-            self.date_to_edit
-        )
-
-        date_group.setLayout(date_form)
-
-        layout.addWidget(date_group)
+        layout.addLayout(dates)
 
         buttons = QHBoxLayout()
-
         buttons.addWidget(self.save_button)
         buttons.addWidget(self.test_button)
         buttons.addWidget(self.refresh_button)
 
         layout.addLayout(buttons)
-
         layout.addWidget(self.import_button)
         layout.addWidget(self.status_label)
-        layout.addWidget(self.result_label)
+        layout.addWidget(self.summary_label)
 
-        layout.addWidget(
-            QLabel("NAV műveleti napló")
+        tabs = QTabWidget()
+        tabs.addTab(
+            self.review_table,
+            "Számlaellenőrzés"
+        )
+        tabs.addTab(
+            self.log_table,
+            "Importnapló"
         )
 
-        layout.addWidget(self.log_table)
+        layout.addWidget(tabs)
 
     def connect_signals(self):
 
         for field in self.fields.values():
-            field.textChanged.connect(
-                self.mark_dirty
-            )
+            field.textChanged.connect(self.mark_dirty)
 
         self.test_mode_check.toggled.connect(
             self.mark_dirty
@@ -311,15 +210,12 @@ class ImportWidget(QWidget):
         self.save_button.clicked.connect(
             self.save_connection
         )
-
         self.test_button.clicked.connect(
             self.test_connection
         )
-
         self.import_button.clicked.connect(
             self.import_invoices
         )
-
         self.refresh_button.clicked.connect(
             self.refresh_data
         )
@@ -330,34 +226,27 @@ class ImportWidget(QWidget):
     def get_taxpayer_id(self):
         return get_current_taxpayer_id()
 
-    def get_credentials(self):
+    def credentials(self):
 
-        result = {
+        values = {
             name: field.text().strip()
             for name, field in self.fields.items()
         }
 
-        result["test_mode"] = (
+        values["test_mode"] = (
             self.test_mode_check.isChecked()
         )
 
-        return result
-
-    def validate_credentials(self):
-
-        values = self.get_credentials()
-
-        required = [
+        required = (
             "login_name",
             "password",
             "tax_number",
             "signature_key",
             "software_id"
-        ]
+        )
 
         missing = [
-            name
-            for name in required
+            name for name in required
             if not values[name]
         ]
 
@@ -366,18 +255,6 @@ class ImportWidget(QWidget):
                 "Hiányzó NAV-adatok: "
                 + ", ".join(missing)
             )
-
-        tax_number = "".join(
-            c for c in values["tax_number"]
-            if c.isdigit()
-        )
-
-        if len(tax_number) < 8:
-            raise ValueError(
-                "Érvénytelen adószám."
-            )
-
-        values["tax_number"] = tax_number[:8]
 
         return values
 
@@ -389,11 +266,10 @@ class ImportWidget(QWidget):
             return
 
         if self.dirty:
-            if taxpayer_id != self.loaded_taxpayer_id:
-                self.status_label.setText(
-                    "FIGYELEM: mentetlen NAV-adatok. "
-                    "Vállalkozóváltás előtt mentés szükséges."
-                )
+            self.status_label.setText(
+                "Mentetlen NAV-adatok. "
+                "Előbb mentsd a módosításokat."
+            )
             return
 
         conn = get_connection()
@@ -407,7 +283,6 @@ class ImportWidget(QWidget):
                 """,
                 (taxpayer_id,)
             ).fetchone()
-
         finally:
             conn.close()
 
@@ -418,8 +293,7 @@ class ImportWidget(QWidget):
         self.test_mode_check.blockSignals(True)
         self.test_mode_check.setChecked(False)
 
-        if row is not None:
-
+        if row:
             for name, field in self.fields.items():
                 field.setText(row[name] or "")
 
@@ -441,9 +315,7 @@ class ImportWidget(QWidget):
 
         if taxpayer_id is None:
             QMessageBox.warning(
-                self,
-                "Hiba",
-                "Nincs aktív vállalkozó."
+                self, "Hiba", "Nincs aktív vállalkozó."
             )
             return
 
@@ -454,12 +326,15 @@ class ImportWidget(QWidget):
             QMessageBox.warning(
                 self,
                 "Hiba",
-                "A megjelenített NAV-adatok "
-                "másik vállalkozóhoz tartoznak."
+                "A megjelenített adatok másik "
+                "vállalkozóhoz tartoznak."
             )
             return
 
-        values = self.get_credentials()
+        values = {
+            name: field.text().strip()
+            for name, field in self.fields.items()
+        }
 
         conn = get_connection()
 
@@ -498,7 +373,7 @@ class ImportWidget(QWidget):
                     values["signature_key"],
                     values["exchange_key"],
                     values["software_id"],
-                    int(values["test_mode"])
+                    int(self.test_mode_check.isChecked())
                 )
             )
 
@@ -506,11 +381,8 @@ class ImportWidget(QWidget):
 
         except Exception as ex:
             conn.rollback()
-
             QMessageBox.critical(
-                self,
-                "Mentési hiba",
-                str(ex)
+                self, "Mentési hiba", str(ex)
             )
             return
 
@@ -519,7 +391,6 @@ class ImportWidget(QWidget):
 
         self.loaded_taxpayer_id = taxpayer_id
         self.dirty = False
-
         self.status_label.setText(
             "NAV kapcsolati adatok mentve."
         )
@@ -530,38 +401,20 @@ class ImportWidget(QWidget):
             QMessageBox.warning(
                 self,
                 "Mentés szükséges",
-                "Előbb mentsd el a NAV-adatokat."
+                "Előbb mentsd a NAV-adatokat."
+            )
+            return
+
+        if self.get_taxpayer_id() != self.loaded_taxpayer_id:
+            QMessageBox.warning(
+                self, "Hiba",
+                "A NAV-adatok nem az aktív vállalkozóhoz tartoznak."
             )
             return
 
         try:
-            credentials = self.validate_credentials()
-
             client = NAVApiClient(
-                technical_user=credentials[
-                    "technical_user"
-                ],
-                login_name=credentials[
-                    "login_name"
-                ],
-                password=credentials[
-                    "password"
-                ],
-                signature_key=credentials[
-                    "signature_key"
-                ],
-                exchange_key=credentials[
-                    "exchange_key"
-                ],
-                tax_number=credentials[
-                    "tax_number"
-                ],
-                software_id=credentials[
-                    "software_id"
-                ],
-                test_mode=credentials[
-                    "test_mode"
-                ]
+                **self.credentials()
             )
 
             if client.test_connection() is not True:
@@ -570,25 +423,15 @@ class ImportWidget(QWidget):
                 )
 
             self.status_label.setText(
-                "NAV API-válasz: OK"
-            )
-
-            QMessageBox.information(
-                self,
-                "NAV",
-                "A NAV API-kérés sikeres."
+                "NAV kapcsolat: OK"
             )
 
         except Exception as ex:
-
             self.status_label.setText(
                 "NAV kapcsolati hiba."
             )
-
             QMessageBox.critical(
-                self,
-                "NAV hiba",
-                str(ex)
+                self, "NAV hiba", str(ex)
             )
 
     def create_log(self, taxpayer_id):
@@ -609,13 +452,12 @@ class ImportWidget(QWidget):
                 """,
                 (
                     taxpayer_id,
-                    "NAV_INVOICES",
+                    "NAV_REVIEW",
                     datetime.now().isoformat()
                 )
             )
 
             conn.commit()
-
             return cursor.lastrowid
 
         finally:
@@ -623,11 +465,13 @@ class ImportWidget(QWidget):
 
     def update_log(
         self,
-        log_id,
         status,
         imported_count=0,
         error_message=None
     ):
+
+        if self.current_log_id is None:
+            return
 
         conn = get_connection()
 
@@ -647,7 +491,7 @@ class ImportWidget(QWidget):
                     imported_count,
                     status,
                     error_message,
-                    log_id
+                    self.current_log_id
                 )
             )
 
@@ -659,178 +503,135 @@ class ImportWidget(QWidget):
     def import_invoices(self):
 
         if self.worker is not None:
-            QMessageBox.warning(
-                self,
-                "NAV",
-                "Már folyamatban van egy lekérdezés."
-            )
             return
 
         taxpayer_id = self.get_taxpayer_id()
 
         if taxpayer_id is None:
             QMessageBox.warning(
-                self,
-                "Hiba",
-                "Nincs aktív vállalkozó."
+                self, "Hiba", "Nincs aktív vállalkozó."
             )
             return
 
-        if self.dirty:
+        if self.dirty or taxpayer_id != self.loaded_taxpayer_id:
             QMessageBox.warning(
                 self,
                 "Mentés szükséges",
-                "Előbb mentsd el a NAV-adatokat."
+                "Ellenőrizd és mentsd a NAV-adatokat."
             )
             return
 
-        date_from = self.date_from_edit.date()
-        date_to = self.date_to_edit.date()
-
-        if date_from > date_to:
+        if self.date_from_edit.date() > self.date_to_edit.date():
             QMessageBox.warning(
                 self,
                 "Hibás időszak",
-                "A kezdődátum későbbi "
-                "a záródátumnál."
+                "A kezdődátum későbbi a záródátumnál."
             )
             return
 
         try:
-            credentials = self.validate_credentials()
+            values = self.credentials()
+            self.current_log_id = self.create_log(
+                taxpayer_id
+            )
 
         except Exception as ex:
-            QMessageBox.warning(
-                self,
-                "Hibás NAV-adatok",
-                str(ex)
+            QMessageBox.critical(
+                self, "Hiba", str(ex)
             )
             return
 
-        self.current_log_id = self.create_log(
-            taxpayer_id
+        self.review_table.setRowCount(0)
+        self.summary_label.setText(
+            "Lekérdezés folyamatban..."
         )
 
-        self.import_button.setEnabled(False)
-        self.test_button.setEnabled(False)
-        self.save_button.setEnabled(False)
-        self.refresh_button.setEnabled(False)
-
-        self.status_label.setText(
-            "NAV számlák lekérdezése folyamatban..."
-        )
+        for button in (
+            self.save_button,
+            self.test_button,
+            self.import_button,
+            self.refresh_button
+        ):
+            button.setEnabled(False)
 
         self.worker = NAVImportWorker(
-            credentials,
-            taxpayer_id,
-            date_from.toString("yyyy-MM-dd"),
-            date_to.toString("yyyy-MM-dd")
+            values,
+            self.date_from_edit.date().toString(
+                "yyyy-MM-dd"
+            ),
+            self.date_to_edit.date().toString(
+                "yyyy-MM-dd"
+            )
         )
 
-        self.worker.finished_result.connect(
-            self.import_finished
+        self.worker.completed.connect(
+            self.import_completed
         )
-
         self.worker.failed.connect(
             self.import_failed
         )
-
         self.worker.finished.connect(
             self.worker_finished
         )
 
         self.worker.start()
 
-    def import_finished(self, result):
+    def import_completed(self, summary):
 
-        invoices = result["invoices"]
+        self.last_review = summary
 
-        self.result_label.setText(
-            f"Lekérdezett számlák: {len(invoices)}"
-        )
+        results = summary["results"]
 
-        if not self.ENABLE_DATABASE_IMPORT:
+        self.review_table.setRowCount(len(results))
 
-            self.update_log(
-                self.current_log_id,
-                "VALIDATION_ONLY",
-                0,
-                "A NAV lekérdezés lefutott, "
-                "de az adatbázis-import még "
-                "nincs engedélyezve."
-            )
+        for row_index, item in enumerate(results):
 
-            self.status_label.setText(
-                "NAV lekérdezés befejezve. "
-                "Adatbázis-mentés nem történt."
-            )
+            data = item.get("data") or {}
 
-            self.load_logs()
-            return
+            values = [
+                item.get("invoice_number", ""),
+                item.get("status", ""),
+                data.get("operation", ""),
+                item.get("reason", "")
+            ]
 
-        try:
-            importer = InvoiceImportService()
-
-            result = importer.import_invoices(
-                self.worker.taxpayer_id,
-                invoices
-            )
-
-            imported = result["imported_count"]
-            skipped = result["skipped_count"]
-            errors = result["errors"]
-
-            if errors:
-                status = "PARTIAL_ERROR"
-                error_message = "\n".join(
-                    f"{item['invoice_number']}: "
-                    f"{item['error']}"
-                    for item in errors
+            for column, value in enumerate(values):
+                self.review_table.setItem(
+                    row_index,
+                    column,
+                    QTableWidgetItem(str(value))
                 )
 
-            else:
-                status = "SUCCESS"
-                error_message = None
+        self.review_table.resizeColumnsToContents()
 
-            self.update_log(
-                self.current_log_id,
-                status,
-                imported,
-                error_message
-            )
+        self.summary_label.setText(
+            f"Összes: {summary['total']} | "
+            f"Feldolgozható: {summary['ready']} | "
+            f"Ellenőrzendő: {summary['review']} | "
+            f"Hibás: {summary['error']} | "
+            f"Duplikált: {summary['skipped']}"
+        )
 
-            self.result_label.setText(
-                f"Importált: {imported} | "
-                f"Kihagyott: {skipped} | "
-                f"Hibás: {len(errors)}"
-            )
+        self.update_log(
+            "REVIEW_REQUIRED",
+            0,
+            "Lekérdezés és ellenőrzés megtörtént. "
+            "Adatbázis-import nem történt."
+        )
 
-            self.status_label.setText(
-                "NAV import feldolgozva."
-            )
-
-        except Exception as ex:
-
-            self.update_log(
-                self.current_log_id,
-                "ERROR",
-                0,
-                str(ex)
-            )
-
-            self.status_label.setText(
-                "NAV importhiba."
-            )
+        self.status_label.setText(
+            "NAV ellenőrzés kész. "
+            "Számlák nem kerültek könyvelésre."
+        )
 
         self.load_logs()
 
-    def import_failed(self, error_message):
+    def import_failed(self, message):
 
         self.update_log(
-            self.current_log_id,
             "ERROR",
             0,
-            error_message
+            message
         )
 
         self.status_label.setText(
@@ -842,17 +643,20 @@ class ImportWidget(QWidget):
         QMessageBox.critical(
             self,
             "NAV hiba",
-            error_message
+            message
         )
 
     def worker_finished(self):
 
-        self.import_button.setEnabled(True)
-        self.test_button.setEnabled(True)
-        self.save_button.setEnabled(True)
-        self.refresh_button.setEnabled(True)
+        for button in (
+            self.save_button,
+            self.test_button,
+            self.import_button,
+            self.refresh_button
+        ):
+            button.setEnabled(True)
 
-        if self.worker is not None:
+        if self.worker:
             self.worker.deleteLater()
             self.worker = None
 
@@ -860,9 +664,9 @@ class ImportWidget(QWidget):
 
     def load_logs(self):
 
-        taxpayer_id = self.get_taxpayer_id()
-
         self.log_table.setRowCount(0)
+
+        taxpayer_id = self.get_taxpayer_id()
 
         if taxpayer_id is None:
             return
@@ -906,7 +710,6 @@ class ImportWidget(QWidget):
             ]
 
             for column, value in enumerate(values):
-
                 self.log_table.setItem(
                     row_index,
                     column,
