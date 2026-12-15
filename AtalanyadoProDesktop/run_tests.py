@@ -15,6 +15,7 @@ TESTS = (
     "test_nav_invoice_review.py",
     "test_nav_review_excel.py",
     "test_nav_import_service.py",
+    "test_insurance_periods.py",
     "test_revenue_reconciliation.py",
 )
 TABLES = (
