@@ -1,4 +1,4 @@
-"""Az Átalányadó Pro Desktop főablaka."""
+"""Átalányadó Pro Desktop főablak, központi vállalkozóválasztással."""
 
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -11,13 +11,14 @@ from app_context import set_current_taxpayer_id, get_current_taxpayer_id
 from ui.dashboard_widget import DashboardWidget
 from ui.taxpayers_widget import TaxpayersWidget
 from ui.taxpayer_profile_widget import TaxpayerProfileWidget
+from ui.insurance_periods_widget import InsurancePeriodsWidget
 from ui.partners_widget import PartnersWidget
 from ui.invoices_widget import InvoicesWidget
 from ui.payments_widget import PaymentsWidget
 from ui.calculator_widget import CalculatorWidget
+from ui.revenue_register_widget import RevenueRegisterWidget
 from ui.import_widget import ImportWidget
 from ui.settings_widget import SettingsWidget
-from ui.revenue_register_widget import RevenueRegisterWidget
 
 
 class MainWindow(QMainWindow):
@@ -26,21 +27,22 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Átalányadó Pro")
         self.resize(1600, 1000)
 
-        root = QWidget()
+        root = QWidget(self)
         layout = QVBoxLayout(root)
-        top = QHBoxLayout()
-        top.addWidget(QLabel("Aktív vállalkozó:"))
+        header = QHBoxLayout()
+        header.addWidget(QLabel("Aktív vállalkozó:"))
         self.taxpayer_selector = QComboBox()
-        top.addWidget(self.taxpayer_selector, 1)
-        layout.addLayout(top)
+        header.addWidget(self.taxpayer_selector, 1)
+        layout.addLayout(header)
 
-        # A kiválasztás még a widgetek létrehozása előtt történik.
+        # A widgetek konstruktorai már használhatják az aktív adózót.
         self._populate_taxpayer_selector()
 
         self.tabs = QTabWidget()
         self.dashboard_widget = DashboardWidget()
         self.taxpayer_widget = TaxpayersWidget()
         self.taxpayer_profile_widget = TaxpayerProfileWidget()
+        self.insurance_periods_widget = InsurancePeriodsWidget()
         self.partners_widget = PartnersWidget()
         self.invoices_widget = InvoicesWidget()
         self.payments_widget = PaymentsWidget()
@@ -49,10 +51,11 @@ class MainWindow(QMainWindow):
         self.import_widget = ImportWidget()
         self.settings_widget = SettingsWidget()
 
-        for widget, label in (
+        for widget, title in (
             (self.dashboard_widget, "Dashboard"),
             (self.taxpayer_widget, "Adózók"),
             (self.taxpayer_profile_widget, "Adózási profil"),
+            (self.insurance_periods_widget, "Biztosítási jogviszonyok"),
             (self.partners_widget, "Partnerek"),
             (self.invoices_widget, "Számlák"),
             (self.payments_widget, "Kiegyenlítések"),
@@ -61,7 +64,7 @@ class MainWindow(QMainWindow):
             (self.import_widget, "NAV Import"),
             (self.settings_widget, "Beállítások"),
         ):
-            self.tabs.addTab(widget, label)
+            self.tabs.addTab(widget, title)
 
         layout.addWidget(self.tabs)
         self.setCentralWidget(root)
@@ -79,17 +82,20 @@ class MainWindow(QMainWindow):
             conn.close()
 
         self.taxpayer_selector.blockSignals(True)
-        self.taxpayer_selector.clear()
-        for row in rows:
-            self.taxpayer_selector.addItem(row["name"], row["id"])
-        index = self.taxpayer_selector.findData(previous)
-        if index >= 0:
-            self.taxpayer_selector.setCurrentIndex(index)
-        self.taxpayer_selector.blockSignals(False)
+        try:
+            self.taxpayer_selector.clear()
+            for row in rows:
+                self.taxpayer_selector.addItem(row["name"], row["id"])
+            index = self.taxpayer_selector.findData(previous)
+            if index >= 0:
+                self.taxpayer_selector.setCurrentIndex(index)
+        finally:
+            self.taxpayer_selector.blockSignals(False)
+
         set_current_taxpayer_id(self.taxpayer_selector.currentData())
 
     def load_taxpayers(self):
-        """A vállalkozói törzs módosítása után is hívható."""
+        """A vállalkozótörzs módosítása után is hívható."""
         self._populate_taxpayer_selector()
         self.refresh_current_tab()
 
@@ -101,7 +107,6 @@ class MainWindow(QMainWindow):
         widget = self.tabs.currentWidget()
         if widget is None:
             return
-        # Egy képernyőn csak egy elsődleges frissítési út fusson.
         for method_name in (
             "refresh_data", "load_partners", "load_connection",
             "load_profiles", "load_taxpayers",
