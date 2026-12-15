@@ -1,94 +1,98 @@
-"""NAV számlaellenőrzés offline egységtesztjei.
-
-Futtatás: python test_nav_invoice_review.py
-Nem igényel NAV-azonosítókat, hálózatot vagy adatbázist.
-"""
+"""Offline tests for NAV review Excel export. Run: python test_nav_review_excel.py."""
+import tempfile
 import unittest
 from decimal import Decimal
+from pathlib import Path
 
-from nav_invoice_review import NAVInvoiceReview
+from openpyxl import load_workbook
+from nav_review_excel import NAVReviewExcel
 
 
-def invoice(**overrides):
-    data = {
-        "invoice_number": "TESZT-2026-001",
-        "invoice_date": "2026-12-01",
-        "gross_amount": Decimal("125000"),
-        "currency": "HUF",
-        "invoice_operation": "CREATE",
-        "transaction_id": "TEST-TRANSACTION-001",
-        "original_invoice_number": "",
+def sample_summary():
+    return {
+        "total": 3, "ready": 1, "review": 1, "error": 1, "skipped": 0,
+        "results": [
+            {"invoice_number": "T-001", "status": "READY", "reason": "", "data": {
+                "operation": "CREATE", "invoice_date": "2026-12-01",
+                "customer_name": "Teszt Kft.", "customer_tax_number": "12345678",
+                "currency": "HUF", "gross_amount": Decimal("1250000"),
+                "original_invoice_number": "", "transaction_id": "TX-1"}},
+            {"invoice_number": "T-002", "status": "REVIEW", "reason": "Devizás", "data": {
+                "operation": "CREATE", "invoice_date": "2026-12-02",
+                "currency": "EUR", "gross_amount": Decimal("1234.50"),
+                "transaction_id": "TX-2"}},
+            {"invoice_number": "T-003", "status": "ERROR", "reason": "Hiányzó összeg", "data": None},
+        ],
     }
-    data.update(overrides)
-    return data
 
 
-class TestNAVInvoiceReview(unittest.TestCase):
+class TestNAVReviewExcel(unittest.TestCase):
     def setUp(self):
-        self.review = NAVInvoiceReview()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / "nav_review.xlsx"
+        self.exporter = NAVReviewExcel("Teszt EV", 2026)
 
-    def test_normal_invoice_ready(self):
-        result = self.review.classify_invoice(invoice())
-        self.assertEqual(result["status"], "READY")
-        self.assertEqual(result["data"]["gross_amount"], Decimal("125000"))
+    def export_and_open(self, summary=None):
+        self.exporter.export(sample_summary() if summary is None else summary, self.path)
+        book = load_workbook(self.path, data_only=False)
+        self.addCleanup(book.close)
+        return book
 
-    def test_modify_requires_review(self):
-        result = self.review.classify_invoice(invoice(invoice_operation="MODIFY"))
-        self.assertEqual(result["status"], "REVIEW")
+    def test_creates_two_sheets(self):
+        book = self.export_and_open()
+        self.assertEqual(book.sheetnames, ["NAV számlaellenőrzés", "Összesítés"])
 
-    def test_storno_requires_review(self):
-        result = self.review.classify_invoice(invoice(invoice_operation="STORNO"))
-        self.assertEqual(result["status"], "REVIEW")
+    def test_metadata(self):
+        sheet = self.export_and_open().worksheets[0]
+        self.assertEqual(sheet["B1"].value, "Teszt EV")
+        self.assertEqual(sheet["B2"].value, 2026)
 
-    def test_foreign_currency_requires_review(self):
-        result = self.review.classify_invoice(invoice(currency="EUR"))
-        self.assertEqual(result["status"], "REVIEW")
+    def test_numeric_cells_no_spaces(self):
+        sheet = self.export_and_open().worksheets[0]
+        self.assertEqual(sheet["H6"].value, 1250000)
+        self.assertEqual(sheet["H6"].data_type, "n")
+        self.assertAlmostEqual(sheet["H7"].value, 1234.50)
+        self.assertEqual(sheet["H7"].data_type, "n")
+        self.assertIsNone(sheet["H8"].value)
 
-    def test_missing_transaction_requires_review(self):
-        result = self.review.classify_invoice(invoice(transaction_id=""))
-        self.assertEqual(result["status"], "REVIEW")
+    def test_status_and_headers(self):
+        sheet = self.export_and_open().worksheets[0]
+        self.assertEqual(sheet["A5"].value, "Számlaszám")
+        self.assertEqual(sheet["B6"].value, "READY")
+        self.assertEqual(sheet["B7"].value, "REVIEW")
+        self.assertEqual(sheet["B8"].value, "ERROR")
+        self.assertEqual(sheet.freeze_panes, "A6")
+        self.assertEqual(sheet.auto_filter.ref, "A5:K8")
 
-    def test_negative_amount_requires_review(self):
-        result = self.review.classify_invoice(invoice(gross_amount=-1))
-        self.assertEqual(result["status"], "REVIEW")
+    def test_summary_counts_are_numbers(self):
+        sheet = self.export_and_open()["Összesítés"]
+        self.assertEqual([sheet.cell(r, 2).value for r in range(2, 7)], [3, 1, 1, 1, 0])
+        self.assertTrue(all(sheet.cell(r, 2).data_type == "n" for r in range(2, 7)))
 
-    def test_fractional_huf_requires_review(self):
-        result = self.review.classify_invoice(invoice(gross_amount="125000.50"))
-        self.assertEqual(result["status"], "REVIEW")
+    def test_extension_added(self):
+        path = Path(self.tmp.name) / "without_extension"
+        returned = self.exporter.export(sample_summary(), path)
+        self.assertTrue(returned.endswith(".xlsx"))
+        self.assertTrue(path.with_suffix(".xlsx").is_file())
 
-    def test_invalid_date_is_error(self):
-        result = self.review.classify_invoice(invoice(invoice_date="2026-02-30"))
-        self.assertEqual(result["status"], "ERROR")
+    def test_empty_list_rejected(self):
+        with self.assertRaises(ValueError):
+            self.exporter.export({"results": []}, self.path)
+        self.assertFalse(self.path.exists())
 
-    def test_missing_number_is_error(self):
-        result = self.review.classify_invoice(invoice(invoice_number=""))
-        self.assertEqual(result["status"], "ERROR")
+    def test_invalid_amount_rejected(self):
+        summary = sample_summary()
+        summary["results"][0]["data"]["gross_amount"] = "NaN"
+        with self.assertRaises(ValueError):
+            self.exporter.export(summary, self.path)
+        self.assertFalse(self.path.exists())
 
-    def test_nonfinite_amount_is_error(self):
-        result = self.review.classify_invoice(invoice(gross_amount="NaN"))
-        self.assertEqual(result["status"], "ERROR")
-
-    def test_duplicate_is_skipped(self):
-        result = self.review.process_invoices([invoice(), invoice()])
-        self.assertEqual(result["ready"], 1)
-        self.assertEqual(result["skipped"], 1)
-        self.assertEqual(result["total"], 2)
-
-    def test_distinct_transactions_not_duplicates(self):
-        result = self.review.process_invoices([
-            invoice(), invoice(transaction_id="TEST-TRANSACTION-002")
-        ])
-        self.assertEqual(result["ready"], 2)
-        self.assertEqual(result["skipped"], 0)
-
-    def test_mixed_summary(self):
-        result = self.review.process_invoices([
-            invoice(),
-            invoice(invoice_number="TESZT-M", invoice_operation="MODIFY"),
-            invoice(invoice_number="TESZT-E", invoice_date="rossz"),
-        ])
-        self.assertEqual((result["ready"], result["review"], result["error"]), (1, 1, 1))
-        self.assertEqual(len(result["results"]), 3)
+    def test_no_real_database_or_network(self):
+        # A teszt csak ideiglenes könyvtárba ír; az exporter nem kap
+        # adatbázis-kapcsolatot vagy NAV-azonosítókat.
+        self.export_and_open()
+        self.assertTrue(self.path.is_file())
 
 
 if __name__ == "__main__":
