@@ -18,6 +18,7 @@ TESTS = (
     "test_insurance_periods.py",
     "test_tax_engine.py",
     "test_revenue_reconciliation.py",
+    "test_project_contracts.py",
 )
 TABLES = (
     "taxpayers", "taxpayer_profiles", "partners", "invoices",
