@@ -1,1 +1,210 @@
-type test_logs\offline_tests_20261217_080552_033049.log
+[OK] Python szintaxis
+42 Python-fajl ellenorizve
+
+[OK] SQLite (csak olvasas)
+SQLite integritas es alaptablak megfeleloek.
+
+[ERROR] test_nav_api.py
+test_error_response (__main__.TestNAVAPI.test_error_response) ... ERROR
+test_http_error (__main__.TestNAVAPI.test_http_error) ... ok
+test_password_hash (__main__.TestNAVAPI.test_password_hash) ... ok
+test_request_id (__main__.TestNAVAPI.test_request_id) ... ok
+test_request_signature (__main__.TestNAVAPI.test_request_signature) ... ok
+test_success_response (__main__.TestNAVAPI.test_success_response) ... ERROR
+test_xml_structure (__main__.TestNAVAPI.test_xml_structure) ... ok
+
+======================================================================
+ERROR: test_error_response (__main__.TestNAVAPI.test_error_response)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\develop\AtalanyadoProDesktop\test_nav_api.py", line 110, in test_error_response
+    self.service._check_response(root)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NAVOnlineInvoiceService' object has no attribute '_check_response'
+
+======================================================================
+ERROR: test_success_response (__main__.TestNAVAPI.test_success_response)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\develop\AtalanyadoProDesktop\test_nav_api.py", line 91, in test_success_response
+    self.service._check_response(root)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NAVOnlineInvoiceService' object has no attribute '_check_response'
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.011s
+
+FAILED (errors=2)
+
+[OK] test_nav_invoice_parser.py
+test_decimal_amount (__main__.TestNAVInvoiceParser.test_decimal_amount) ... ok
+test_digest_response (__main__.TestNAVInvoiceParser.test_digest_response) ... ok
+test_dtd_rejected (__main__.TestNAVInvoiceParser.test_dtd_rejected) ... ok
+test_invalid_base64 (__main__.TestNAVInvoiceParser.test_invalid_base64) ... ok
+test_invalid_xml (__main__.TestNAVInvoiceParser.test_invalid_xml) ... ok
+test_missing_invoice_number (__main__.TestNAVInvoiceParser.test_missing_invoice_number) ... ok
+test_modified_invoice_identification (__main__.TestNAVInvoiceParser.test_modified_invoice_identification) ... ok
+test_nav_error_response (__main__.TestNAVInvoiceParser.test_nav_error_response) ... ok
+test_normal_invoice (__main__.TestNAVInvoiceParser.test_normal_invoice) ... ok
+test_partial_payment_does_not_change_invoice (__main__.TestNAVInvoiceParser.test_partial_payment_does_not_change_invoice) ... ok
+test_storno_identification (__main__.TestNAVInvoiceParser.test_storno_identification) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.001s
+
+OK
+
+[OK] test_nav_invoice_review.py
+test_creates_two_sheets (__main__.TestNAVReviewExcel.test_creates_two_sheets) ... ok
+test_empty_list_rejected (__main__.TestNAVReviewExcel.test_empty_list_rejected) ... ok
+test_extension_added (__main__.TestNAVReviewExcel.test_extension_added) ... ok
+test_invalid_amount_rejected (__main__.TestNAVReviewExcel.test_invalid_amount_rejected) ... ok
+test_metadata (__main__.TestNAVReviewExcel.test_metadata) ... ok
+test_no_real_database_or_network (__main__.TestNAVReviewExcel.test_no_real_database_or_network) ... ok
+test_numeric_cells_no_spaces (__main__.TestNAVReviewExcel.test_numeric_cells_no_spaces) ... ok
+test_status_and_headers (__main__.TestNAVReviewExcel.test_status_and_headers) ... ok
+test_summary_counts_are_numbers (__main__.TestNAVReviewExcel.test_summary_counts_are_numbers) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.120s
+
+OK
+
+[SKIPPED] test_nav_review_excel.py
+Tesztfajl hianyzik.
+
+[ERROR] test_nav_import_service.py
+test_batch_reports_errors_without_losing_success (__main__.TestNAVImportService.test_batch_reports_errors_without_losing_success) ... FAIL
+test_existing_manual_invoice_is_not_overwritten (__main__.TestNAVImportService.test_existing_manual_invoice_is_not_overwritten) ... ok
+test_existing_payment_unchanged (__main__.TestNAVImportService.test_existing_payment_unchanged) ... ok
+test_foreign_currency_rejected (__main__.TestNAVImportService.test_foreign_currency_rejected) ... ok
+test_import_creates_partner_and_invoice (__main__.TestNAVImportService.test_import_creates_partner_and_invoice) ... ok
+test_invalid_amount_rejected (__main__.TestNAVImportService.test_invalid_amount_rejected) ... ok
+test_missing_transaction_rejected (__main__.TestNAVImportService.test_missing_transaction_rejected) ... ok
+test_modify_and_storno_rejected (__main__.TestNAVImportService.test_modify_and_storno_rejected) ... ok
+test_partner_reused_by_tax_number (__main__.TestNAVImportService.test_partner_reused_by_tax_number) ... ok
+test_repeat_is_idempotent (__main__.TestNAVImportService.test_repeat_is_idempotent) ... ok
+test_taxpayers_are_isolated (__main__.TestNAVImportService.test_taxpayers_are_isolated) ... ok
+
+======================================================================
+FAIL: test_batch_reports_errors_without_losing_success (__main__.TestNAVImportService.test_batch_reports_errors_without_losing_success)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\develop\AtalanyadoProDesktop\test_nav_import_service.py", line 149, in test_batch_reports_errors_without_losing_success
+    self.assertEqual(result['imported_count'], 1)
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.247s
+
+FAILED (failures=1)
+
+[OK] test_insurance_periods.py
+test_adjacent_periods_allowed (__main__.InsurancePeriodsTests.test_adjacent_periods_allowed) ... ok
+test_delete_own_period (__main__.InsurancePeriodsTests.test_delete_own_period) ... ok
+test_full_year_main_status (__main__.InsurancePeriodsTests.test_full_year_main_status) ... ok
+test_invalid_date_range_rejected (__main__.InsurancePeriodsTests.test_invalid_date_range_rejected) ... ok
+test_invalid_status_rejected (__main__.InsurancePeriodsTests.test_invalid_status_rejected) ... ok
+test_missing_months_reported (__main__.InsurancePeriodsTests.test_missing_months_reported) ... ok
+test_overlap_rejected (__main__.InsurancePeriodsTests.test_overlap_rejected) ... ok
+test_partial_month_counts_days (__main__.InsurancePeriodsTests.test_partial_month_counts_days) ... ok
+test_period_spanning_year_boundary (__main__.InsurancePeriodsTests.test_period_spanning_year_boundary) ... ok
+test_suspension_days (__main__.InsurancePeriodsTests.test_suspension_days) ... ok
+test_taxpayer_isolation (__main__.InsurancePeriodsTests.test_taxpayer_isolation) ... ok
+test_transition_within_month (__main__.InsurancePeriodsTests.test_transition_within_month) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.236s
+
+OK
+
+[OK] test_tax_engine.py
+test_cash_receipt_year (__main__.TaxEngineTests.test_cash_receipt_year) ... ok
+test_missing_annual_settings_fail_closed (__main__.TaxEngineTests.test_missing_annual_settings_fail_closed) ... ok
+test_missing_insurance_periods_fail_closed (__main__.TaxEngineTests.test_missing_insurance_periods_fail_closed) ... ok
+test_mixed_month_status_fail_closed (__main__.TaxEngineTests.test_mixed_month_status_fail_closed) ... ok
+test_monthly_totals_match_annual (__main__.TaxEngineTests.test_monthly_totals_match_annual) ... ok
+test_pensioner_has_no_tb_or_szocho (__main__.TaxEngineTests.test_pensioner_has_no_tb_or_szocho) ... ok
+test_year_specific_rate_used (__main__.TaxEngineTests.test_year_specific_rate_used) ... ok
+test_zero_revenue_main_has_minimum_bases (__main__.TaxEngineTests.test_zero_revenue_main_has_minimum_bases) ... ok
+test_zero_revenue_secondary_has_no_minimum (__main__.TaxEngineTests.test_zero_revenue_secondary_has_no_minimum) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.412s
+
+OK
+
+[ERROR] test_revenue_reconciliation.py
+test_annual_revenue_uses_payment_date (__main__.TestRevenueReconciliation.test_annual_revenue_uses_payment_date) ... ok
+test_cross_year_payment (__main__.TestRevenueReconciliation.test_cross_year_payment) ... ok
+test_invoice_balance_and_partial_payment (__main__.TestRevenueReconciliation.test_invoice_balance_and_partial_payment) ... FAIL
+test_missing_statement_number_flagged (__main__.TestRevenueReconciliation.test_missing_statement_number_flagged) ... ok
+test_no_database_writes (__main__.TestRevenueReconciliation.test_no_database_writes) ... ok
+test_overpayment_flagged (__main__.TestRevenueReconciliation.test_overpayment_flagged) ... ok
+test_taxpayer_isolation (__main__.TestRevenueReconciliation.test_taxpayer_isolation) ... ok
+
+======================================================================
+FAIL: test_invoice_balance_and_partial_payment (__main__.TestRevenueReconciliation.test_invoice_balance_and_partial_payment)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\develop\AtalanyadoProDesktop\test_revenue_reconciliation.py", line 91, in test_invoice_balance_and_partial_payment
+    self.assertEqual(result["paid_invoices"], 1)
+AssertionError: 2 != 1
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.210s
+
+FAILED (failures=1)
+
+[ERROR] test_project_contracts.py
+test_expected_class_methods (__main__.ProjectContracts.test_expected_class_methods) ... ok
+test_expected_modules_and_exports (__main__.ProjectContracts.test_expected_modules_and_exports) ... ok
+test_import_widget_has_no_enabled_database_import (__main__.ProjectContracts.test_import_widget_has_no_enabled_database_import) ... ok
+test_main_window_registers_new_tabs (__main__.ProjectContracts.test_main_window_registers_new_tabs) ... ok
+test_widgets_do_not_import_main_window (__main__.ProjectContracts.test_widgets_do_not_import_main_window) ...
+  test_widgets_do_not_import_main_window (__main__.ProjectContracts.test_widgets_do_not_import_main_window) (file='calculator_widget.py') ... FAIL
+  test_widgets_do_not_import_main_window (__main__.ProjectContracts.test_widgets_do_not_import_main_window) (file='invoices_widget.py') ... FAIL
+  test_widgets_do_not_import_main_window (__main__.ProjectContracts.test_widgets_do_not_import_main_window) (file='partners_widget.py') ... FAIL
+  test_widgets_do_not_import_main_window (__main__.ProjectContracts.test_widgets_do_not_import_main_window) (file='payments_widget.py') ... FAIL
+
+======================================================================
+FAIL: test_widgets_do_not_import_main_window (__main__.ProjectContracts.test_widgets_do_not_import_main_window) (file='calculator_widget.py')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\develop\AtalanyadoProDesktop\test_project_contracts.py", line 79, in test_widgets_do_not_import_main_window
+    self.assertNotEqual(
+AssertionError: 'ui.main_window' == 'ui.main_window' : calculator_widget.py: k´┐Żrk´┐Żr´┐Żs import vesz´┐Żly
+
+======================================================================
+FAIL: test_widgets_do_not_import_main_window (__main__.ProjectContracts.test_widgets_do_not_import_main_window) (file='invoices_widget.py')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\develop\AtalanyadoProDesktop\test_project_contracts.py", line 79, in test_widgets_do_not_import_main_window
+    self.assertNotEqual(
+AssertionError: 'ui.main_window' == 'ui.main_window' : invoices_widget.py: k´┐Żrk´┐Żr´┐Żs import vesz´┐Żly
+
+======================================================================
+FAIL: test_widgets_do_not_import_main_window (__main__.ProjectContracts.test_widgets_do_not_import_main_window) (file='partners_widget.py')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\develop\AtalanyadoProDesktop\test_project_contracts.py", line 79, in test_widgets_do_not_import_main_window
+    self.assertNotEqual(
+AssertionError: 'ui.main_window' == 'ui.main_window' : partners_widget.py: k´┐Żrk´┐Żr´┐Żs import vesz´┐Żly
+
+======================================================================
+FAIL: test_widgets_do_not_import_main_window (__main__.ProjectContracts.test_widgets_do_not_import_main_window) (file='payments_widget.py')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\develop\AtalanyadoProDesktop\test_project_contracts.py", line 79, in test_widgets_do_not_import_main_window
+    self.assertNotEqual(
+AssertionError: 'ui.main_window' == 'ui.main_window' : payments_widget.py: k´┐Żrk´┐Żr´┐Żs import vesz´┐Żly
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.067s
+
+FAILED (failures=4)
+
+[SKIPPED] NAV XSD
+Opcion├ílis fejlesztoi ellenorzes
+
+Osszesites: {'OK': 6, 'ERROR': 4, 'SKIPPED': 2}
