@@ -1,16 +1,1 @@
-D:\develop\AtalanyadoProDesktop>python run_tests.py
-[OK] Python szintaxis
-[OK] SQLite (csak olvasas)
-[ERROR] test_nav_api.py
-[OK] test_nav_invoice_parser.py
-[OK] test_nav_invoice_review.py
-[SKIPPED] test_nav_review_excel.py
-[ERROR] test_nav_import_service.py
-[OK] test_insurance_periods.py
-[OK] test_tax_engine.py
-[ERROR] test_revenue_reconciliation.py
-[ERROR] test_project_contracts.py
-[SKIPPED] NAV XSD
-Osszesites: {'OK': 6, 'ERROR': 4, 'SKIPPED': 2}
-Naplo: D:\develop\AtalanyadoProDesktop\test_logs\offline_tests_20261217_080552_033049.log
-Eles NAV-keres es adatbazis-migracio nem tortent.
+type test_logs\offline_tests_20261217_080552_033049.log
