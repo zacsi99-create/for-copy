@@ -1,2 +1,89 @@
-powershell -NoProfile -Command "Get-Content nav_import_service.py | Select-Object -Skip 440 -First 95"
+D:\develop\AtalanyadoProDesktop>powershell -NoProfile -Command "Get-Content nav_import_service.py | Select-Object -Skip 440 -First 95"
+            raise
 
+        finally:
+
+            conn.close()
+
+    def import_invoices(
+        self,
+        taxpayer_id,
+        invoices
+    ):
+
+        imported_count = 0
+        skipped_count = 0
+        errors = []
+
+        for invoice in invoices:
+
+            invoice_number = self.normalize_text(
+                invoice.get("invoice_number")
+            )
+
+            try:
+
+                imported = self.import_invoice(
+                    taxpayer_id=taxpayer_id,
+
+                    invoice_number=invoice_number,
+
+                    invoice_date=invoice.get(
+                        "invoice_date"
+                    ),
+
+                    completion_date=invoice.get(
+                        "completion_date"
+                    ),
+
+                    gross_amount=invoice.get(
+                        "gross_amount"
+                    ),
+
+                    partner_name=invoice.get(
+                        "customer_name"
+                    ),
+
+                    partner_tax_number=invoice.get(
+                        "customer_tax_number"
+                    ),
+
+                    nav_transaction_id=invoice.get(
+                        "transaction_id"
+                    ),
+
+                    currency=invoice.get(
+                        "currency",
+                        "HUF"
+                    ),
+
+                    invoice_operation=invoice.get(
+                        "invoice_operation",
+                        "CREATE"
+                    ),
+
+                    due_date=invoice.get(
+                        "due_date"
+                    )
+                )
+
+                if imported:
+                    imported_count += 1
+
+                else:
+                    skipped_count += 1
+
+            except Exception as ex:
+
+                errors.append({
+                    "invoice_number": invoice_number,
+                    "error": str(ex)
+                })
+
+        return {
+            "imported_count": imported_count,
+            "skipped_count": skipped_count,
+            "error_count": len(errors),
+            "errors": errors,
+            "success": len(errors) == 0
+        }
