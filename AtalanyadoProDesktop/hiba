@@ -1,7 +1,245 @@
-findstr /n /i /c:"def check_response" /c:"def parse_digest_response" /c:"def parse_invoice_data_response" nav_invoice_parser.py
+D:\develop\AtalanyadoProDesktop>findstr /n /i /c:"def check_response" /c:"def parse_digest_response" /c:"def parse_invoice_data_response" nav_invoice_parser.py
+59:    def check_response(cls, root):
+88:    def parse_digest_response(cls, xml_content):
+201:    def parse_invoice_data_response(
 
-powershell -NoProfile -Command "Get-Content nav_invoice_parser.py | Select-Object -First 115"
+D:\develop\AtalanyadoProDesktop>powershell -NoProfile -Command "Get-Content nav_invoice_parser.py | Select-Object -First 115"
+import base64
+import binascii
+from decimal import Decimal, InvalidOperation
+from xml.etree import ElementTree as ET
 
-findstr /n /i /c:"def check_response" /c:"def parse_digest_response" /c:"def parse_invoice_data_response" nav_invoice_parser.py
 
-powershell -NoProfile -Command "Get-Content nav_invoice_parser.py | Select-Object -First 115"
+class NAVInvoiceParserError(Exception):
+    pass
+
+
+class NAVInvoiceParser:
+
+    @staticmethod
+    def local_name(element):
+        return element.tag.rsplit("}", 1)[-1]
+
+    @classmethod
+    def find_element(cls, root, name):
+
+        for element in root.iter():
+            if cls.local_name(element) == name:
+                return element
+
+        return None
+
+    @classmethod
+    def find_text(cls, root, name):
+
+        if root is None:
+            return ""
+
+        element = cls.find_element(root, name)
+
+        if element is None:
+            return ""
+
+        return (element.text or "").strip()
+
+    @staticmethod
+    def parse_xml(content):
+
+        try:
+            if isinstance(content, str):
+                content = content.encode("utf-8")
+
+            if b"<!DOCTYPE" in content.upper():
+                raise NAVInvoiceParserError(
+                    "DTD hasznĂˇlata nem engedĂ©lyezett."
+                )
+
+            return ET.fromstring(content)
+
+        except ET.ParseError as ex:
+            raise NAVInvoiceParserError(
+                f"HibĂˇs NAV XML: {ex}"
+            ) from ex
+
+    @classmethod
+    def check_response(cls, root):
+
+        result = cls.find_element(root, "result")
+
+        if result is None:
+            raise NAVInvoiceParserError(
+                "HiĂˇnyzik a NAV vĂˇlasz eredmĂ©nyblokkja."
+            )
+
+        code = cls.find_text(result, "funcCode")
+
+        if code != "OK":
+
+            error_code = cls.find_text(
+                result,
+                "errorCode"
+            )
+
+            message = cls.find_text(
+                result,
+                "message"
+            )
+
+            raise NAVInvoiceParserError(
+                f"NAV API-hiba: {error_code or code}. "
+                f"{message}"
+            )
+
+    @classmethod
+    def parse_digest_response(cls, xml_content):
+
+        root = cls.parse_xml(xml_content)
+
+        cls.check_response(root)
+
+        available_pages = cls.find_text(
+            root,
+            "availablePage"
+        )
+
+        try:
+            available_pages = int(
+                available_pages or 0
+            )
+        except ValueError as ex:
+            raise NAVInvoiceParserError(
+                "Ă‰rvĂ©nytelen NAV oldalszĂˇm."
+            ) from ex
+
+        invoices = []
+
+        for element in root.iter():
+
+            if cls.local_name(element) != "invoiceDigest":
+                continue
+
+            invoice_number = cls.find_text(
+
+
+
+D:\develop\AtalanyadoProDesktop>findstr /n /i /c:"def check_response" /c:"def parse_digest_response" /c:"def parse_invoice_data_response" nav_invoice_parser.py
+59:    def check_response(cls, root):
+88:    def parse_digest_response(cls, xml_content):
+201:    def parse_invoice_data_response(
+
+D:\develop\AtalanyadoProDesktop>powershell -NoProfile -Command "Get-Content nav_invoice_parser.py | Select-Object -First 115"
+import base64
+import binascii
+from decimal import Decimal, InvalidOperation
+from xml.etree import ElementTree as ET
+
+
+class NAVInvoiceParserError(Exception):
+    pass
+
+
+class NAVInvoiceParser:
+
+    @staticmethod
+    def local_name(element):
+        return element.tag.rsplit("}", 1)[-1]
+
+    @classmethod
+    def find_element(cls, root, name):
+
+        for element in root.iter():
+            if cls.local_name(element) == name:
+                return element
+
+        return None
+
+    @classmethod
+    def find_text(cls, root, name):
+
+        if root is None:
+            return ""
+
+        element = cls.find_element(root, name)
+
+        if element is None:
+            return ""
+
+        return (element.text or "").strip()
+
+    @staticmethod
+    def parse_xml(content):
+
+        try:
+            if isinstance(content, str):
+                content = content.encode("utf-8")
+
+            if b"<!DOCTYPE" in content.upper():
+                raise NAVInvoiceParserError(
+                    "DTD hasznĂˇlata nem engedĂ©lyezett."
+                )
+
+            return ET.fromstring(content)
+
+        except ET.ParseError as ex:
+            raise NAVInvoiceParserError(
+                f"HibĂˇs NAV XML: {ex}"
+            ) from ex
+
+    @classmethod
+    def check_response(cls, root):
+
+        result = cls.find_element(root, "result")
+
+        if result is None:
+            raise NAVInvoiceParserError(
+                "HiĂˇnyzik a NAV vĂˇlasz eredmĂ©nyblokkja."
+            )
+
+        code = cls.find_text(result, "funcCode")
+
+        if code != "OK":
+
+            error_code = cls.find_text(
+                result,
+                "errorCode"
+            )
+
+            message = cls.find_text(
+                result,
+                "message"
+            )
+
+            raise NAVInvoiceParserError(
+                f"NAV API-hiba: {error_code or code}. "
+                f"{message}"
+            )
+
+    @classmethod
+    def parse_digest_response(cls, xml_content):
+
+        root = cls.parse_xml(xml_content)
+
+        cls.check_response(root)
+
+        available_pages = cls.find_text(
+            root,
+            "availablePage"
+        )
+
+        try:
+            available_pages = int(
+                available_pages or 0
+            )
+        except ValueError as ex:
+            raise NAVInvoiceParserError(
+                "Ă‰rvĂ©nytelen NAV oldalszĂˇm."
+            ) from ex
+
+        invoices = []
+
+        for element in root.iter():
+
+            if cls.local_name(element) != "invoiceDigest":
+                continue
+
+            invoice_number = cls.find_text(
