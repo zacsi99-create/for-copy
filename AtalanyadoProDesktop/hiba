@@ -1,20 +1,17 @@
-D:\develop\AtalanyadoProDesktop>type app_context.py
-current_taxpayer_id = None
+from ui.main_window import MainWindow
+
+from app_context import get_current_taxpayer_id
+
+MainWindow.get_current_taxpayer_id()
+
+get_current_taxpayer_id()
 
 
-def set_current_taxpayer_id(taxpayer_id):
-    global current_taxpayer_id
-    current_taxpayer_id = taxpayer_id
 
 
-def get_current_taxpayer_id():
-    return current_taxpayer_id
+python -m compileall -q .
+python test_project_contracts.py
 
 
-findstr /n /i /c:"app_context" /c:"get_current_taxpayer_id" /c:"set_current_taxpayer_id" ui\main_window.py
-9:from app_context import set_current_taxpayer_id, get_current_taxpayer_id
-75:        previous = get_current_taxpayer_id()
-95:        set_current_taxpayer_id(self.taxpayer_selector.currentData())
-103:        set_current_taxpayer_id(self.taxpayer_selector.currentData())
-122:    def get_current_taxpayer_id():
-123:        return get_current_taxpayer_id()
+
+python run_tests.py
