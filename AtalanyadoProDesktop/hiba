@@ -1,1 +1,2 @@
-if exist nav_schemas\common.xsd (echo MEGVAN) else (echo HIANYZIK)
+D:\develop\AtalanyadoProDesktop>python -m compileall -q
+Can't list 'C:\\Users\\Aniko\\AppData\\Local\\Programs\\Python\\Python312\\python312.zip'
