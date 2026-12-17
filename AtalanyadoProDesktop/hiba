@@ -1,14 +1,3 @@
-partner_name=invoice.get(
-    "customer_name",
-    invoice.get("partner_name")
-),
-
-partner_tax_number=invoice.get(
-    "customer_tax_number",
-    invoice.get("partner_tax_number")
-),
-
-nav_transaction_id=invoice.get(
-    "transaction_id",
-    invoice.get("nav_transaction_id")
-),
+cd /d D:\develop\AtalanyadoProDesktop
+python -m py_compile nav_import_service.py
+python test_nav_import_service.py
