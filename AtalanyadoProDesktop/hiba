@@ -12,3 +12,9 @@ def get_current_taxpayer_id():
 
 
 findstr /n /i /c:"app_context" /c:"get_current_taxpayer_id" /c:"set_current_taxpayer_id" ui\main_window.py
+9:from app_context import set_current_taxpayer_id, get_current_taxpayer_id
+75:        previous = get_current_taxpayer_id()
+95:        set_current_taxpayer_id(self.taxpayer_selector.currentData())
+103:        set_current_taxpayer_id(self.taxpayer_selector.currentData())
+122:    def get_current_taxpayer_id():
+123:        return get_current_taxpayer_id()
