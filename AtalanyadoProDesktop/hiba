@@ -1,9 +1,13 @@
-D:\develop\AtalanyadoProDesktop>findstr /n /i /c:"MainWindow" ui\calculator_widget.py ui\invoices_widget.py ui\partners_widget.py ui\payments_widget.py
-ui\calculator_widget.py:13:from ui.main_window import MainWindow
-ui\calculator_widget.py:77:            MainWindow.get_current_taxpayer_id()
-ui\invoices_widget.py:20:from ui.main_window import MainWindow
-ui\invoices_widget.py:184:            MainWindow.get_current_taxpayer_id()
-ui\partners_widget.py:15:from ui.main_window import MainWindow
-ui\partners_widget.py:146:            MainWindow.get_current_taxpayer_id()
-ui\payments_widget.py:21:from ui.main_window import MainWindow
-ui\payments_widget.py:189:            MainWindow.get_current_taxpayer_id()
+D:\develop\AtalanyadoProDesktop>type app_context.py
+current_taxpayer_id = None
+
+
+def set_current_taxpayer_id(taxpayer_id):
+    global current_taxpayer_id
+    current_taxpayer_id = taxpayer_id
+
+
+def get_current_taxpayer_id():
+    return current_taxpayer_id
+
+
