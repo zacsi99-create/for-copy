@@ -1,1 +1,3 @@
+findstr /n /i /c:"paid_invoices" /c:"PARTIAL" /c:"PAID" /c:"total_paid" revenue_reconciliation.py
 
+findstr /n /i /c:"test_invoice_balance_and_partial_payment" /c:"paid_invoices" /c:"PARTIAL" /c:"PAID" test_revenue_reconciliation.py
