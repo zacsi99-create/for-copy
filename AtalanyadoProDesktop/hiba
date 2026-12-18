@@ -1,4 +1,1 @@
-D:\develop\AtalanyadoProDesktop>findstr /n /i /c:"CREATE TABLE partners" /c:"CREATE TABLE invoices" /c:"partner_id" database.py
-88:            partner_id INTEGER,
-104:            FOREIGN KEY (partner_id)
-271:        "partner_id": "INTEGER",
+powershell -NoProfile -Command "Get-Content database.py | Select-Object -Skip 35 -First 85"
