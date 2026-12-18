@@ -1,5 +1,3 @@
-D:\develop\AtalanyadoProDesktop>findstr /n /i /c:"clicked.connect" /c:"def add" /c:"def new" /c:"QPushButton" ui\tax_profile_widget.py
-FINDSTR: Cannot open ui\tax_profile_widget.py
+findstr /n /i /c:"clicked.connect" /c:"def add" /c:"def new" /c:"QPushButton" ui\taxpayer_profile_widget.py
 
-D:\develop\AtalanyadoProDesktop>dir /b ui\*profile*.py
-taxpayer_profile_widget.py
+powershell -NoProfile -Command "Get-Content ui\taxpayer_profile_widget.py"
