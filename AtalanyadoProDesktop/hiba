@@ -1,5 +1,5 @@
-cd /d D:\develop\AtalanyadoProDesktop
-findstr /n /i /c:"clicked.connect" /c:"def add" /c:"def new" /c:"QPushButton" ui\tax_profile_widget.py
+D:\develop\AtalanyadoProDesktop>findstr /n /i /c:"clicked.connect" /c:"def add" /c:"def new" /c:"QPushButton" ui\tax_profile_widget.py
+FINDSTR: Cannot open ui\tax_profile_widget.py
 
-dir /b ui\*profile*.py
-
+D:\develop\AtalanyadoProDesktop>dir /b ui\*profile*.py
+taxpayer_profile_widget.py
