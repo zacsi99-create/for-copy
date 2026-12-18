@@ -1,1 +1,86 @@
-powershell -NoProfile -Command "Get-Content database.py | Select-Object -Skip 35 -First 85"
+D:\develop\AtalanyadoProDesktop>powershell -NoProfile -Command "Get-Content database.py | Select-Object -Skip 35 -First 85"
+        CREATE TABLE IF NOT EXISTS taxpayer_profiles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            taxpayer_id INTEGER NOT NULL,
+            tax_year INTEGER NOT NULL,
+            tax_mode TEXT DEFAULT 'ĂtalĂˇnyadĂłzĂł',
+            expense_ratio INTEGER,
+            vat_mode TEXT,
+            main_activity INTEGER DEFAULT 1,
+            pensioner INTEGER DEFAULT 0,
+            insured_elsewhere INTEGER DEFAULT 0,
+            student_full_time INTEGER DEFAULT 0,
+            disabled_benefit INTEGER DEFAULT 0,
+            young_under_25 INTEGER DEFAULT 0,
+            mother_under_30 INTEGER DEFAULT 0,
+            personal_allowance INTEGER DEFAULT 0,
+            children_count INTEGER DEFAULT 0,
+            eligible_children_count INTEGER DEFAULT 0,
+            family_allowance_mode TEXT DEFAULT 'AUTO',
+            family_allowance_override REAL DEFAULT 0,
+            family_allowance_amount REAL DEFAULT 0,
+            monthly_tax_relief REAL DEFAULT 0,
+            active INTEGER DEFAULT 1,
+            young_under_25_start_date TEXT,
+            young_under_25_end_date TEXT,
+            mother_under_30_start_date TEXT,
+            mother_under_30_end_date TEXT,
+            personal_allowance_start_date TEXT,
+            personal_allowance_end_date TEXT,
+            FOREIGN KEY (taxpayer_id)
+                REFERENCES taxpayers(id)
+        )
+    """,
+
+    "partners": """
+        CREATE TABLE IF NOT EXISTS partners (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            taxpayer_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            tax_number TEXT,
+            email TEXT,
+            phone TEXT,
+            address TEXT,
+            notes TEXT,
+            FOREIGN KEY (taxpayer_id)
+                REFERENCES taxpayers(id)
+        )
+    """,
+
+    "invoices": """
+        CREATE TABLE IF NOT EXISTS invoices (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            taxpayer_id INTEGER NOT NULL,
+            partner_id INTEGER,
+            invoice_number TEXT NOT NULL,
+            invoice_direction TEXT DEFAULT 'OUT',
+            invoice_date TEXT NOT NULL,
+            completion_date TEXT,
+            due_date TEXT,
+            gross_amount REAL NOT NULL,
+            currency TEXT DEFAULT 'HUF',
+            status TEXT DEFAULT 'Open',
+            nav_transaction_id TEXT,
+            nav_invoice_operation TEXT,
+            source_system TEXT DEFAULT 'MANUAL',
+            imported_at TEXT,
+            notes TEXT,
+            FOREIGN KEY (taxpayer_id)
+                REFERENCES taxpayers(id),
+            FOREIGN KEY (partner_id)
+                REFERENCES partners(id)
+        )
+    """,
+
+    "invoice_payments": """
+        CREATE TABLE IF NOT EXISTS invoice_payments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            invoice_id INTEGER NOT NULL,
+            payment_date TEXT NOT NULL,
+            amount REAL NOT NULL,
+            statement_number TEXT,
+            statement_date TEXT,
+            notes TEXT,
+            FOREIGN KEY (invoice_id)
+                REFERENCES invoices(id)
+        )
