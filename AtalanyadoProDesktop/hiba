@@ -1,3 +1,4 @@
-python -m py_compile ui\revenue_register_widget.py
-python main.py
-findstr /n /i /c:"def load_invoices" /c:"def load_payments" /c:"def reconcile" /c:"due_date" revenue_reconciliation.py
+D:\develop\AtalanyadoProDesktop>findstr /n /i /c:"def load_invoices" /c:"def load_payments" /c:"def reconcile" /c:"due_date" revenue_reconciliation.py
+47:    def load_invoices(self):
+79:    def load_payments(self):
+107:    def reconcile(self):
