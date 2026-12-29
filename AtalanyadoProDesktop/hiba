@@ -1,2 +1,5 @@
-cd /d D:\develop\AtalanyadoProDesktop
-findstr /s /n /i /c:"Font(" ui\*.py
+ui\revenue_register_widget.py:273:            cell.font = Font(bold=True, color="FFFFFF")
+ui\settings_widget.py:141:        font = app.font()
+ui\settings_widget.py:143:        app.setFont(font)
+ui\settings_widget.py:145:            widget_font = widget.font()
+ui\settings_widget.py:147:            widget.setFont(widget_font)
