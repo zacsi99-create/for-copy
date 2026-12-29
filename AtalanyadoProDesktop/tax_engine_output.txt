@@ -1,0 +1,310 @@
+    def calculate(self):
+
+        if self.profile.get(
+            "tax_mode"
+        ) != "∆?tal∆Ûnyad∆àz∆à":
+            raise ValueError(
+                "A motor kiz∆Ûr∆àlag ∆Ûtal∆Ûnyad∆àz∆àkra "
+                "haszn∆Ûlhat∆à."
+            )
+
+        insurance_details = (
+            self.get_insurance_details()
+        )
+
+        monthly_revenues = (
+            self.get_monthly_revenues()
+        )
+
+        income_ratio = self.get_income_ratio()
+
+        exempt_limit = self.setting(
+            "annual_exempt_limit"
+        )
+
+        tb_rate = (
+            self.setting("tb_rate") / D(100)
+        )
+
+        social_rate = (
+            self.setting("social_rate") / D(100)
+        )
+
+        income_tax_rate = (
+            self.setting("income_tax_rate") / D(100)
+        )
+
+        credit_rate = (
+            self.setting("tax_credit_rate") / D(100)
+        )
+
+        minimum_wage_base = (
+            self.get_minimum_wage_base()
+        )
+
+        minimum_tb_base = (
+            minimum_wage_base
+            * self.setting(
+                "tb_minimum_base_multiplier"
+            )
+        )
+
+        minimum_social_base = (
+            minimum_wage_base
+            * self.setting(
+                "social_minimum_base_multiplier"
+            )
+        )
+
+        monthly_results = {}
+
+        cumulative_income = D(0)
+        previous_taxable = D(0)
+
+        totals = {
+            "annual_revenue": D(0),
+            "income_base": D(0),
+            "taxable_income": D(0),
+            "tb_base": D(0),
+            "social_base": D(0),
+            "tb_tax": D(0),
+            "social_tax": D(0),
+            "gross_income_tax": D(0),
+            "tax_credit": D(0),
+            "annual_family_allowance": D(0),
+            "annual_young_under_25_allowance": D(0),
+            "annual_mother_under_30_allowance": D(0),
+            "annual_personal_allowance": D(0),
+            "family_contribution_relief": D(0),
+            "income_tax": D(0),
+            "total_tax": D(0)
+        }
+
+        # A negyed∆cves g∆ngy∆l∆t∆cs elë'k∆csz∆t∆cse.
+        # A havi j∆Ûrul∆ckalap nem azonos
+        # automatikusan a havi SZJA-alappal.
+
+        for quarter_start in (1, 4, 7, 10):
+
+            quarter_months = list(
+                range(
+                    quarter_start,
+                    quarter_start + 3
+                )
+            )
+
+            quarter_data = {}
+            quarter_taxable = D(0)
+
+            for month in quarter_months:
+
+                revenue = monthly_revenues[month]
+                income = revenue * income_ratio
+
+                cumulative_income += income
+
+                cumulative_taxable = max(
+                    D(0),
+                    cumulative_income - exempt_limit
+                )
+
+                taxable = max(
+                    D(0),
+                    cumulative_taxable - previous_taxable
+                )
+
+                previous_taxable = cumulative_taxable
+
+                quarter_taxable += taxable
+
+                quarter_data[month] = {
+                    "revenue": revenue,
+                    "income": income,
+                    "taxable": taxable
+                }
+
+            quarter_average = (
+                quarter_taxable / D(3)
+            )
+
+            for month in quarter_months:
+
+                data = quarter_data[month]
+
+                revenue = data["revenue"]
+                income = data["income"]
+                taxable = data["taxable"]
+
+                details = insurance_details[month]
+
+                status = self.get_month_status(
+                    details
+                )
+
+                if status == "SUSPENDED":
+
+                    if revenue > 0:
+                        raise ValueError(
+                            f"A(z) {month}. h∆ànapban "
+                            "sz∆ïnetel∆cs alatt bev∆ctel "
+                            "szerepel. Egyedi ellenë'rz∆cs "
+                            "sz∆ïks∆cges."
+                        )
+
+                    tb_base = D(0)
+                    social_base = D(0)
+
+                elif status == "PENSIONER":
+
+                    tb_base = D(0)
+                    social_base = D(0)
+
+                elif status == "MAIN":
+
+                    tb_base = max(
+                        quarter_average,
+                        minimum_tb_base
+                    )
+
+                    social_base = max(
+                        quarter_average,
+                        minimum_social_base
+                    )
+
+                else:
+
+                    tb_base = quarter_average
+                    social_base = quarter_average
+
+                tb_before_relief = (
+                    tb_base * tb_rate
+                )
+
+                social_tax = (
+                    social_base * social_rate
+                )
+
+                allowances = (
+                    self.get_monthly_allowances(month)
+                )
+
+                gross_income_tax = (
+                    taxable * income_tax_rate
+                )
+
+                remaining_base = taxable
+
+                mother_base = min(
+                    remaining_base,
+                    allowances["mother"]
+                )
+                remaining_base -= mother_base
+
+                young_base = min(
+                    remaining_base,
+                    allowances["young"]
+                )
+                remaining_base -= young_base
+
+                personal_base = min(
+                    remaining_base,
+                    allowances["personal"]
+                )
+                remaining_base -= personal_base
+
+                family_base = min(
+                    remaining_base,
+                    allowances["family"]
+                )
+                remaining_base -= family_base
+
+                tax_credit = min(
+                    remaining_base * income_tax_rate,
+                    taxable * credit_rate
+                )
+
+                income_tax = max(
+                    D(0),
+                    remaining_base * income_tax_rate
+                    - tax_credit
+                )
+
+                unused_family_base = max(
+                    D(0),
+                    allowances["family"] - family_base
+                )
+
+                family_contribution_relief = min(
+                    tb_before_relief,
+                    unused_family_base
+                    * income_tax_rate
+                )
+
+                tb_tax = max(
+                    D(0),
+                    tb_before_relief
+                    - family_contribution_relief
+                )
+
+                total_tax = (
+                    tb_tax
+                    + social_tax
+                    + income_tax
+                )
+
+                monthly_results[month] = {
+                    "status": status,
+                    "insurance_days": details,
+                    "revenue": ft(revenue),
+                    "income": ft(income),
+                    "taxable_income": ft(taxable),
+                    "tb_base": ft(tb_base),
+                    "social_base": ft(social_base),
+                    "tb_tax": ft(tb_tax),
+                    "social_tax": ft(social_tax),
+                    "gross_income_tax": ft(
+                        gross_income_tax
+                    ),
+                    "tax_credit": ft(tax_credit),
+                    "family_allowance": ft(
+                        allowances["family"]
+                    ),
+                    "young_allowance": ft(
+                        allowances["young"]
+                    ),
+                    "mother_allowance": ft(
+                        allowances["mother"]
+                    ),
+                    "personal_allowance": ft(
+                        allowances["personal"]
+                    ),
+                    "family_contribution_relief": ft(
+                        family_contribution_relief
+                    ),
+                    "income_tax": ft(income_tax),
+                    "total_tax": ft(total_tax)
+                }
+
+                additions = {
+                    "annual_revenue": revenue,
+                    "income_base": income,
+                    "taxable_income": taxable,
+                    "tb_base": tb_base,
+                    "social_base": social_base,
+                    "tb_tax": tb_tax,
+                    "social_tax": social_tax,
+                    "gross_income_tax": gross_income_tax,
+                    "tax_credit": tax_credit,
+                    "annual_family_allowance":
+                        allowances["family"],
+                    "annual_young_under_25_allowance":
+                        allowances["young"],
+                    "annual_mother_under_30_allowance":
+                        allowances["mother"],
+                    "annual_personal_allowance":
+                        allowances["personal"],
+                    "family_contribution_relief":
+                        family_contribution_relief,
+                    "income_tax": income_tax,
+                    "total_tax": total_tax
+                }
