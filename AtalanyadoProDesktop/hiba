@@ -1,2 +1,2 @@
-41:            expense_ratio INTEGER,
-237:        "expense_ratio": "INTEGER",
+cd /d D:\develop\AtalanyadoProDesktop
+findstr /n /i /c:"def calculate" /c:"def get" /c:"return {" /c:"tax_base" /c:"tb_base" /c:"social_base" tax_engine.py
