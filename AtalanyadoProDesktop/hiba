@@ -1,2 +1,2 @@
 cd /d D:\develop\AtalanyadoProDesktop
-powershell -NoProfile -Command "Get-Content ui\invoices_widget.py" > invoices_code.txt
+dir /b ui\*setting*.py ui\*parameter*.py
