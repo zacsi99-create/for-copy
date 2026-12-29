@@ -1,2 +1,1 @@
-cd /d D:\develop\AtalanyadoProDesktop
-dir /b ui\*setting*.py ui\*parameter*.py
+powershell -NoProfile -Command "Get-Content ui\settings_widget.py" > settings_code.txt
