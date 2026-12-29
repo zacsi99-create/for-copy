@@ -1,1 +1,2 @@
-findstr /n /i /c:"expenses" /c:"expense" /c:"cashbook" /c:"ledger" /c:"kiadas" database.py
+41:            expense_ratio INTEGER,
+237:        "expense_ratio": "INTEGER",
