@@ -17,7 +17,7 @@ class RevenueReconciliation:
         self.tax_year = int(tax_year)
 
         if not 2000 <= self.tax_year <= 2100:
-            raise ValueError("Érvénytelen adóév.")
+            raise ValueError("Æ%rvÆcnytelen adÆˆÆcv.")
 
     @staticmethod
     def decimal_value(value):
@@ -27,12 +27,12 @@ class RevenueReconciliation:
 
         except (InvalidOperation, TypeError) as ex:
             raise ReconciliationError(
-                "Érvénytelen pénzösszeg."
+                "Æ%rvÆcnytelen pÆcnzÆsszeg."
             ) from ex
 
         if not result.is_finite():
             raise ReconciliationError(
-                "Nem véges pénzösszeg."
+                "Nem vÆcges pÆcnzÆsszeg."
             )
 
         return result
@@ -156,7 +156,7 @@ class RevenueReconciliation:
 
             if gross_amount <= 0:
                 issues.append(
-                    "Nem pozitív számlaösszeg."
+                    "Nem pozitÆðv szÆómlaÆsszeg."
                 )
 
             currency = (
@@ -165,9 +165,9 @@ class RevenueReconciliation:
 
             if currency != "HUF":
                 issues.append(
-                    "Devizás számla: a kiegyenlítés "
-                    "és a forintbevétel külön "
-                    "ellenőrzést igényel."
+                    "DevizÆós szÆómla: a kiegyenlÆðtÆcs "
+                    "Æcs a forintbevÆctel kÆ•lÆn "
+                    "ellen‘'rzÆcst igÆcnyel."
                 )
 
             operation = (
@@ -176,7 +176,7 @@ class RevenueReconciliation:
 
             if operation in ("MODIFY", "STORNO"):
                 issues.append(
-                    "Módosító vagy sztornószámla."
+                    "MÆˆdosÆðtÆˆ vagy sztornÆˆszÆómla."
                 )
 
             for payment in invoice_payments:
@@ -189,7 +189,7 @@ class RevenueReconciliation:
 
                 if amount <= 0:
                     issues.append(
-                        f"Nem pozitív kiegyenlítés: "
+                        f"Nem pozitÆðv kiegyenlÆðtÆcs: "
                         f"{payment['id']}"
                     )
 
@@ -200,14 +200,14 @@ class RevenueReconciliation:
 
                 except (ValueError, TypeError):
                     issues.append(
-                        f"Hibás beérkezési dátum: "
+                        f"HibÆós beÆcrkezÆcsi dÆótum: "
                         f"{payment['id']}"
                     )
                     continue
 
                 if not payment["statement_number"]:
                     issues.append(
-                        f"Hiányzó kivonatszám: "
+                        f"HiÆónyzÆˆ kivonatszÆóm: "
                         f"{payment['id']}"
                     )
 
@@ -242,8 +242,8 @@ class RevenueReconciliation:
                 status = "OVERPAID"
 
                 issues.append(
-                    "A kiegyenlítések összege "
-                    "meghaladja a számla összegét."
+                    "A kiegyenlÆðtÆcsek Æsszege "
+                    "meghaladja a szÆómla ÆsszegÆct."
                 )
 
             if status == "OPEN":
@@ -296,8 +296,8 @@ class RevenueReconciliation:
                 return invoice
 
         raise ReconciliationError(
-            "A számla nem található "
-            "az aktív vállalkozónál."
+            "A szÆómla nem talÆólhatÆˆ "
+            "az aktÆðv vÆóllalkozÆˆnÆól."
         )
 
     def get_monthly_revenues(self):
@@ -335,4 +335,112 @@ class RevenueReconciliation:
             "annual_revenue": result["annual_revenue"],
             "issue_count": len(issues),
             "issues": issues
+        }
+
+    def get_receivables_as_of(self, cutoff_date, include_settled=False):
+        """Return HUF invoice balances at a cutoff date; no database writes.
+
+        This is a receivables snapshot, not an accounting or tax declaration.
+        The method does not change the existing reconcile() calculations.
+        """
+        if isinstance(cutoff_date, str):
+            try:
+                cutoff = date.fromisoformat(cutoff_date)
+            except ValueError as exc:
+                raise ReconciliationError("Érvénytelen fordulónap (ÉÉÉÉ-HH-NN).") from exc
+        elif isinstance(cutoff_date, date):
+            cutoff = cutoff_date
+        else:
+            raise ReconciliationError("Érvénytelen fordulónap.")
+
+        conn = get_connection()
+        try:
+            invoices = conn.execute(
+                """SELECT i.id, i.invoice_number, i.invoice_date, i.due_date,
+                          i.gross_amount, i.currency, i.nav_invoice_operation,
+                          i.partner_id, p.name AS partner_name, p.tax_number AS partner_tax_number
+                   FROM invoices i
+                   LEFT JOIN partners p ON p.id=i.partner_id AND p.taxpayer_id=i.taxpayer_id
+                   WHERE i.taxpayer_id=? AND i.invoice_date<=?
+                   ORDER BY i.invoice_date, i.id""",
+                (self.taxpayer_id, cutoff.isoformat()),
+            ).fetchall()
+            payments = conn.execute(
+                """SELECT ip.invoice_id, ip.payment_date, ip.amount
+                   FROM invoice_payments ip
+                   JOIN invoices i ON i.id=ip.invoice_id
+                   WHERE i.taxpayer_id=? AND ip.payment_date<=?""",
+                (self.taxpayer_id, cutoff.isoformat()),
+            ).fetchall()
+        finally:
+            conn.close()
+
+        totals = defaultdict(lambda: Decimal("0"))
+        for payment in payments:
+            try:
+                date.fromisoformat(payment["payment_date"])
+            except (TypeError, ValueError) as exc:
+                raise ReconciliationError("Hibás kiegyenlítési dátum.") from exc
+            totals[payment["invoice_id"]] += self.decimal_value(payment["amount"])
+
+        rows = []
+        total_outstanding = Decimal("0")
+        total_overdue = Decimal("0")
+        review_count = 0
+        for invoice in invoices:
+            try:
+                invoice_date = date.fromisoformat(invoice["invoice_date"])
+                due = date.fromisoformat(invoice["due_date"]) if invoice["due_date"] else None
+            except (TypeError, ValueError) as exc:
+                raise ReconciliationError("Hibás számla- vagy fizetési határidő.") from exc
+            gross = self.decimal_value(invoice["gross_amount"])
+            paid = totals[invoice["id"]]
+            balance = gross - paid
+            currency = (invoice["currency"] or "HUF").upper()
+            operation = (invoice["nav_invoice_operation"] or "").upper()
+            issues = []
+            if currency != "HUF":
+                issues.append("Devizás számla: nincs forintra átszámítva.")
+            if operation in ("MODIFY", "STORNO"):
+                issues.append("Módosító/sztornó számla: külön egyeztetendő.")
+            if gross <= 0 or paid < 0 or balance < 0:
+                issues.append("Nem pozitív számla, negatív befizetés vagy túlfizetés.")
+            if due is None:
+                issues.append("Hiányzó fizetési határidő.")
+            if issues:
+                review_count += 1
+            if balance <= 0 and not include_settled:
+                continue
+            days_overdue = max((cutoff - due).days, 0) if due and balance > 0 else 0
+            overdue = balance if days_overdue > 0 else Decimal("0")
+            # Do not aggregate non-HUF or adjustment items into HUF totals.
+            eligible = currency == "HUF" and operation not in ("MODIFY", "STORNO") and gross > 0 and balance >= 0
+            if eligible:
+                total_outstanding += balance
+                total_overdue += overdue
+            rows.append({
+                "invoice_id": invoice["id"],
+                "invoice_number": invoice["invoice_number"],
+                "partner_id": invoice["partner_id"],
+                "partner_name": invoice["partner_name"] or "",
+                "partner_tax_number": invoice["partner_tax_number"] or "",
+                "invoice_date": invoice_date.isoformat(),
+                "due_date": due.isoformat() if due else None,
+                "currency": currency,
+                "gross_amount": gross,
+                "paid_as_of": paid,
+                "outstanding_as_of": balance,
+                "days_overdue": days_overdue,
+                "overdue_amount": overdue,
+                "issues": issues,
+                "included_in_huf_totals": eligible,
+            })
+        return {
+            "taxpayer_id": self.taxpayer_id,
+            "cutoff_date": cutoff.isoformat(),
+            "currency": "HUF",
+            "total_outstanding_huf": total_outstanding,
+            "total_overdue_huf": total_overdue,
+            "review_count": review_count,
+            "rows": rows,
         }
