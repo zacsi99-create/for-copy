@@ -1,4 +1,2 @@
 cd /d D:\develop\AtalanyadoProDesktop
-python -m py_compile ui\payments_widget.py
-python run_tests.py
-python main.py
+powershell -NoProfile -Command "Get-Content ui\partners_widget.py"
