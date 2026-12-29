@@ -156,7 +156,7 @@ class RevenueReconciliation:
 
             if gross_amount <= 0:
                 issues.append(
-                    "Nem pozitÆðv szÆómlaÆsszeg."
+                    "Nem pozitív számlaösszeg."
                 )
 
             currency = (
@@ -165,9 +165,9 @@ class RevenueReconciliation:
 
             if currency != "HUF":
                 issues.append(
-                    "DevizÆós szÆómla: a kiegyenlÆðtÆcs "
-                    "Æcs a forintbevÆctel kÆ•lÆn "
-                    "ellen‘'rzÆcst igÆcnyel."
+                    "Devizás számla: a kiegyenlítés "
+                    "és a forintbevétel külön "
+                    "ellenőrzést igényel."
                 )
 
             operation = (
@@ -176,7 +176,7 @@ class RevenueReconciliation:
 
             if operation in ("MODIFY", "STORNO"):
                 issues.append(
-                    "MÆˆdosÆðtÆˆ vagy sztornÆˆszÆómla."
+                    "Módosító vagy sztornószámla."
                 )
 
             for payment in invoice_payments:
@@ -189,7 +189,7 @@ class RevenueReconciliation:
 
                 if amount <= 0:
                     issues.append(
-                        f"Nem pozitÆðv kiegyenlÆðtÆcs: "
+                        f"Nem pozitív kiegyenlítés: "
                         f"{payment['id']}"
                     )
 
@@ -200,14 +200,14 @@ class RevenueReconciliation:
 
                 except (ValueError, TypeError):
                     issues.append(
-                        f"HibÆós beÆcrkezÆcsi dÆótum: "
+                        f"Hibás beérkezési dátum: "
                         f"{payment['id']}"
                     )
                     continue
 
                 if not payment["statement_number"]:
                     issues.append(
-                        f"HiÆónyzÆˆ kivonatszÆóm: "
+                        f"Hiányzó kivonatszám: "
                         f"{payment['id']}"
                     )
 
@@ -242,8 +242,8 @@ class RevenueReconciliation:
                 status = "OVERPAID"
 
                 issues.append(
-                    "A kiegyenlÆðtÆcsek Æsszege "
-                    "meghaladja a szÆómla ÆsszegÆct."
+                    "A kiegyenlítések összege "
+                    "meghaladja a számla összegét."
                 )
 
             if status == "OPEN":
@@ -402,9 +402,9 @@ class RevenueReconciliation:
             if currency != "HUF":
                 issues.append("Devizás számla: nincs forintra átszámítva.")
             if operation in ("MODIFY", "STORNO"):
-                issues.append("Módosító/sztornó számla: külön egyeztetendő.")
+                    "Módosító vagy sztornószámla."
             if gross <= 0 or paid < 0 or balance < 0:
-                issues.append("Nem pozitív számla, negatív befizetés vagy túlfizetés.")
+                    "Nem pozitív számlaösszeg."
             if due is None:
                 issues.append("Hiányzó fizetési határidő.")
             if issues:
