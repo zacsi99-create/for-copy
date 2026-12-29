@@ -1,2 +1,1 @@
-python -m py_compile ui\revenue_register_widget.py
-python main.py
+findstr /n /i /c:"expenses" /c:"expense" /c:"cashbook" /c:"ledger" /c:"kiadas" database.py
