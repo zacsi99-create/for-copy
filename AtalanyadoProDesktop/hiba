@@ -1,1 +1,2 @@
-powershell -NoProfile -Command "Get-Content ui\settings_widget.py" > settings_code.txt
+cd /d D:\develop\AtalanyadoProDesktop
+findstr /s /n /i /c:"Font(" ui\*.py
