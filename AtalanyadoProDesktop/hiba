@@ -1,2 +1,21 @@
-cd /d D:\develop\AtalanyadoProDesktop
-powershell -NoProfile -Command "Get-Content revenue_reconciliation.py" > reconciliation_code.txt
+D:\develop\AtalanyadoProDesktop>python test_revenue_reconciliation.py
+test_annual_revenue_uses_payment_date (__main__.TestRevenueReconciliation.test_annual_revenue_uses_payment_date) ... ok
+test_cross_year_payment (__main__.TestRevenueReconciliation.test_cross_year_payment) ... ok
+test_invoice_balance_and_partial_payment (__main__.TestRevenueReconciliation.test_invoice_balance_and_partial_payment) ... ok
+test_missing_statement_number_flagged (__main__.TestRevenueReconciliation.test_missing_statement_number_flagged) ... FAIL
+test_no_database_writes (__main__.TestRevenueReconciliation.test_no_database_writes) ... ok
+test_overpayment_flagged (__main__.TestRevenueReconciliation.test_overpayment_flagged) ... ok
+test_taxpayer_isolation (__main__.TestRevenueReconciliation.test_taxpayer_isolation) ... ok
+
+======================================================================
+FAIL: test_missing_statement_number_flagged (__main__.TestRevenueReconciliation.test_missing_statement_number_flagged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\develop\AtalanyadoProDesktop\test_revenue_reconciliation.py", line 125, in test_missing_statement_number_flagged
+    self.assertTrue(any("kivonatszám" in issue for row in result["results"] for issue in row["issues"]))
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.203s
+
+FAILED (failures=1)
