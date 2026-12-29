@@ -1,2 +1,10 @@
-cd /d D:\develop\AtalanyadoProDesktop
-powershell -NoProfile -Command "Get-Content tax_engine.py | Select-Object -Skip 450 -First 310" > tax_engine_output.txt
+1) dashboard: üres
+2) adózási profil:
+	- mi van, ha a maradék családi adólap kedvezményt járulék kedvezményben szeretné valaki érvényesíteni, mivel ezek a szabályok változhatnak, úgy alakítsd ki, hogy később 		lehessen változtani
+	- családi adóalap kedv: az is kellene, hogy melyik hónaptól érvényes az adott kedvezmény, hiszen évközben adhat új nyilatkozatot
+	- költséghányad:  úgy alakítsd, ki hogy a lista amiből választani lehet változtatható legyen, jelenleg nincs 40%, helyette 45%
+3) Parnerek fül: az adószámot mi alapján ellenőrzi? nem enged rögzíteni újat
+4) oszlopok szélessége, azt hittem úgy állítod be, hogy megjegyezze, de nem. pl az adózók fülön a név, adószám, tevékenység nem elég széles, adózási profilnál:vállalkozó, év, adózás, áfa nem elég széles
+5) beállítások: a minimálbér adóévenként változhat, de lehet olyan is hogy adóéven belül változik, így erre is fel kell készülni
+6) számítás: ez jó, de az adókra negyedéves bontás kell, mert negyedévente kell bevallást készíteni, ezen belül pedig havonta kell a 2658-ba rögzíteni a számokat
+7) nav import: miért kell a bejelentkezési név és a szoftver ID?, ezeket nem kell megadni a nav importhoz, és mik ezek?
