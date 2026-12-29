@@ -1,1 +1,3 @@
 from openpyxl.styles import Font
+cd /d D:\develop\AtalanyadoProDesktop
+findstr /n /i /c:"def load_invoices" /c:"def load_payments" /c:"def reconcile" /c:"due_date" revenue_reconciliation.py
