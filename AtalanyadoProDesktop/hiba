@@ -1,2 +1,2 @@
-cd /d D:\develop\AtalanyadoProDesktop
-powershell -NoProfile -Command "Get-Content ui\revenue_register_widget.py" > revenue_widget_code.txt
+python -m py_compile ui\revenue_register_widget.py
+python main.py
